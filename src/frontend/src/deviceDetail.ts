@@ -1,14 +1,18 @@
-import { pathExists, readJson, writeJson } from 'fs-extra'
+import { existsSync } from 'fs-extra'
+import * as log from 'electron-log'
 import cryptoRandomString = require('crypto-random-string')
 import { networkEverywhere } from 'network-everywhere'
+import { readJsonObjectSync, writeFileAtomicSync } from '../../common/jsonFile'
 
 export type DeviceDetail = { uuid: string }
 
 export class DeviceDetailHelper {
+  private deviceDetail: DeviceDetail | undefined
+
   constructor(private deviceDetailPath: string) {
   }
   private async createDeviceDetailFile(): Promise<void> {
-    let mac: string = ''
+    let mac = ''
     try {
       const activeInterface = await networkEverywhere.getActiveInterface()
       mac = activeInterface.mac
@@ -17,12 +21,20 @@ export class DeviceDetailHelper {
     }
     const randomString = cryptoRandomString({ length: 4 })
     const uuid = `desktop-client-${randomString}-${mac}`
-    await writeJson(this.deviceDetailPath, { uuid })
+    writeFileAtomicSync(this.deviceDetailPath, JSON.stringify({ uuid }))
   }
   public async getDeviceDetails(): Promise<DeviceDetail> {
-    if (!await pathExists(this.deviceDetailPath)) {
+    if (this.deviceDetail) {
+      return this.deviceDetail
+    }
+    if (!existsSync(this.deviceDetailPath)) {
       await this.createDeviceDetailFile()
     }
-    return readJson(this.deviceDetailPath)
+    const deviceDetail = readJsonObjectSync<DeviceDetail>(this.deviceDetailPath, log)
+    if (!deviceDetail) {
+      throw new Error(`Device detail file ${this.deviceDetailPath} is unreadable and has no readable backup`)
+    }
+    this.deviceDetail = deviceDetail
+    return deviceDetail
   }
 }

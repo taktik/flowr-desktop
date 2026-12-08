@@ -1,44 +1,22 @@
-import { writeFileSync, ensureFileSync, readFileSync, readFile, writeFile, existsSync } from 'fs-extra'
-import { join } from 'path'
+import { ensureDirSync, existsSync } from 'fs-extra'
+import { dirname, join } from 'path'
 import * as deepExtend from 'deep-extend'
 import * as log from 'electron-log'
 import { DEFAULT_FRONTEND_STORE } from '..'
 import { IFlowrStore } from './interfaces/flowrStore'
+import { readJsonObjectSync, writeFileAtomicSync } from '../../common/jsonFile'
 
-/**
- * Describe a file we failed to parse, to help diagnose a config loss after an unclean shutdown.
- * Never throws: it is only ever called from an error path.
- */
-function describeFile(filePath: string): string {
-  try {
-    const content = readFileSync(filePath)
-    const isAllZeroes = content.length > 0 && content.every(byte => byte === 0)
-    return `size=${content.length} allZeroes=${String(isAllZeroes)} head=${content.slice(0, 32).toString('hex')}`
-  } catch (e) {
-    return `size=unknown (${String(e)})`
-  }
-}
-
-export async function initConfigData(configPath: string, previousData: IFlowrStore | null): Promise<void> {
-  let storedData: IFlowrStore | null
-
-  try {
-    const storedDataString = await readFile(configPath, 'utf8')
-    storedData = JSON.parse(storedDataString) as IFlowrStore
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-      storedData = previousData
-    } else {
-      /*
-        The file exists but could not be read or parsed. It is about to be overwritten with
-        the default values below, so log everything we can about it while it is still there.
-      */
-      log.error(`Could not read config ${configPath}, it will be reset to its default values. ${describeFile(configPath)}`, e)
-    }
+export function initConfigData(configPath: string, previousData: IFlowrStore | null): void {
+  const storedData = existsSync(configPath)
+    ? readJsonObjectSync<IFlowrStore>(configPath, log)
+    : previousData
+  if (storedData === undefined) {
+    log.error(`Config ${configPath} is unreadable and has no readable backup, it is reset to its default values`)
   }
   try {
     const updatedData = deepExtend({}, DEFAULT_FRONTEND_STORE, storedData)
-    await writeFile(configPath, JSON.stringify(updatedData), { encoding: 'utf8' })
+    ensureDirSync(dirname(configPath))
+    writeFileAtomicSync(configPath, JSON.stringify(updatedData))
   } catch (e) {
     log.error('Failed to initialize store', e)
   }
@@ -77,7 +55,7 @@ class StoreImpl<T> implements Store<T> {
   constructor(storeDir: string, public opts: StoreOptions<T>) {
     this.path = join(storeDir, opts.configName)
     this.data = parseDataFile(this.path, opts)
-    ensureFileSync(this.path)
+    ensureDirSync(storeDir)
     this.persist()
   }
 
@@ -108,7 +86,7 @@ class StoreImpl<T> implements Store<T> {
     // Also if we used an async API and our app was quit before the asynchronous write had a chance to complete,
     // we might lose that data.
     try {
-      writeFileSync(this.path, JSON.stringify(this.data, null, 2))
+      writeFileAtomicSync(this.path, JSON.stringify(this.data, null, 2))
     } catch (e) {
       log.error('Error persisting store', e)
     }
@@ -116,19 +94,7 @@ class StoreImpl<T> implements Store<T> {
 }
 
 function parseDataFile<T>(filePath: string, { defaults, resolver }: StoreInitilizer<T>): T {
-  // We'll try/catch it in case the file doesn't exist yet, which will be the case on the first application run.
-  // `fs.readFileSync` will return a JSON string which we then parse into a Javascript object
-  let data: T
-  try {
-    data = JSON.parse(readFileSync(filePath) as any) as T
-  } catch (error) {
-    // if there was some kind of error, return the passed in defaults instead.
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      log.error(`Could not read store ${filePath}, falling back to its default values. ${describeFile(filePath)}`, error)
-    }
-    data = defaults
-  }
-
+  const data = readJsonObjectSync<T>(filePath, log) ?? defaults
   return resolver?.(data) ?? data
 }
 

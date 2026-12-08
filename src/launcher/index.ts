@@ -11,6 +11,7 @@ import { ApplicationManager } from '../application-manager/application-manager'
 import { openDevTools } from '../common/devTools'
 import { FullScreenManager } from '../common/fullscreen'
 import { existsSync } from 'fs';
+import { ensureDirSync } from 'fs-extra'
 
 import {
   buildBrowserWindowConfig,
@@ -68,6 +69,7 @@ async function main() {
   const userAppData = resolve(homedir(), '.flowr-electron')
 
   app.setPath('userData', userAppData)
+  ensureDirSync(userAppData)
 
   /*
     Configure the log file before reading any config file: initFlowrConfig can fail to read
@@ -78,7 +80,13 @@ async function main() {
   log.transports.file.file = resolve(app.getPath('userData'), 'log.log')
   log.transports.file.maxSize = 10 * 1024 * 1024
 
-  await initFlowrConfig(migrateUserPreferences)
+  // Before any config write: a second instance must not rewrite the files the first one is using.
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+    return
+  }
+
+  initFlowrConfig(migrateUserPreferences)
 
   app.on('session-created', (sess: Session) => {
     sess.protocol.handle('local-file', (request: { url: string }) => {
@@ -105,18 +113,12 @@ async function main() {
   let flowrWindow: FlowrWindow | undefined = undefined
   let browserWindow: BrowserWindow | undefined = undefined
 
-  const gotTheLock = app.requestSingleInstanceLock()
-
-  if (!gotTheLock) {
-    app.quit()
-  } else {
-    app.on('second-instance', () => {
-      if (flowrWindow) {
-        if (flowrWindow.isMinimized()) flowrWindow.restore()
-        flowrWindow.focus()
-      }
-    })
-  }
+  app.on('second-instance', () => {
+    if (flowrWindow) {
+      if (flowrWindow.isMinimized()) flowrWindow.restore()
+      flowrWindow.focus()
+    }
+  })
 
   process.on('uncaughtException', error => {
     log.error(error)
