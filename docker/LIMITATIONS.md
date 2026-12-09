@@ -24,7 +24,13 @@ to a customer.
 
 ## Linux (the target: screen machines with k3s)
 
-- **Needs an X session with a window manager.** The app draws on the host's X server through `/tmp/.X11-unix`, and
+- **The Wayland variant (`k3s/wayland`) is untried on real hardware.** On k3d it runs at 60 frames per second with a
+  virtual screen. On a real machine, cage must open the GPU and input devices with `LIBSEAT_BACKEND=noop` as uid 1000
+  in a privileged container: this needs the device files readable by uid 1000 (groups `video`, `render`, `input`,
+  whose numbers differ per distribution) and no other program holding the display. Expect to adjust it on the first
+  machine.
+- **Touch and keyboard** reach the app through cage, which reads `/dev/input`; not tried.
+- **With `k3s/base`, needs an X session with a window manager.** The app draws on the host's X server through `/tmp/.X11-unix`, and
   kiosk mode needs a window manager to go full screen. The X server must accept uid 1000
   (`xhost +SI:localuser:<user with uid 1000>`). Wayland-only sessions aren't covered.
 - **GPU and sound need device access.** Hardware video decoding needs `/dev/dri`, sound needs `/dev/snd` or the
@@ -57,7 +63,8 @@ to a customer.
   an OpenGL too old for Chromium, so the script starts the app with `--disable-gpu`. Podman's libkrun gives Vulkan
   compute only, not rendering ([Podman Desktop](https://podman-desktop.io/docs/podman/gpu)); OrbStack has no GUI
   support ([docs](https://docs.orbstack.dev/machines)).
-- **Smoothest option on a Mac:** keep the screen inside Docker (`k3s/test-display`, 60 fps) and watch it over VNC.
+- **Smoothest option on a Mac:** keep the screen inside Docker (`k3s/wayland-test`, measured 60 fps) and watch it over
+  VNC or with screenshots.
 - **No sound.** The container has no audio device and XQuartz carries none.
 - **The device id's MAC is the Docker VM's**, not the Mac's.
 - The native macOS build is the way to run flowr-desktop on a Mac.

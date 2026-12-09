@@ -4,16 +4,24 @@ Runs the Linux build of flowr-desktop in a container, one per screen machine, ma
 tested on k3s in Docker on an Apple Silicon Mac (k3d), not yet on a real screen machine. What it can't do on each
 platform: [LIMITATIONS.md](LIMITATIONS.md).
 
+Two ways to reach the screen:
+
+- **Wayland (`k3s/wayland`)**: a compositor container (cage) runs next to the app and drives the screen. The machine
+  needs only k3s, no desktop session. This is how signage platforms such as balena do it.
+- **The host's X server (`k3s/base`)**: the app draws on the X session the machine already runs.
+
 | File | What it is |
 | --- | --- |
 | `Dockerfile` | Builds the Linux app and packs it on Debian, running as uid 1000 |
 | `seccomp-chromium.json` | Docker's default seccomp profile plus `clone`, `setns` and `unshare`, which Chromium's sandbox needs |
+| `compositor/Dockerfile` | cage, the Wayland compositor (target `compositor`), and a test variant with a virtual screen, VNC and grim (target `test`) |
 | `k3s/base` | The DaemonSet for screen machines: the host's X server, network and data folders |
-| `k3s/test-display` | The base with a stand-in screen, for a k3s without a display |
-| `test-display/Dockerfile` | That stand-in screen: Xvfb, a kiosk window manager, VNC and ImageMagick |
-| `run-on-mac.sh` | Runs the image on a Mac, in an XQuartz window |
+| `k3s/wayland` | The base with a cage compositor container instead of the host's X server |
+| `k3s/wayland-test` | `k3s/wayland` with a virtual screen, for a k3s without a display |
+| `k3s/test-display`, `test-display/Dockerfile` | `k3s/base` with a stand-in X screen (Xvfb, a window manager, VNC, ImageMagick) |
+| `run-on-mac.sh` | Runs the image on a Mac in an XQuartz window: about 1 frame per second, for a quick look only |
 
-## Build the image
+## Build the images
 
 From the repository root. The lockfile fetches some packages from npm.taktik.be, so the build needs the npmrc with
 that login; it is mounted for `npm ci` only and is not stored in the image.
@@ -22,7 +30,11 @@ that login; it is mounted for `npm ci` only and is not stored in the image.
 docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc -t flowr-desktop:dev .
 ```
 
-The image is built for the architecture of the machine that builds it. For both amd64 and arm64, use
+```bash
+docker build --target compositor -t flowr-compositor:dev docker/compositor
+```
+
+Images are built for the architecture of the machine that builds them. For both amd64 and arm64, use
 `docker buildx build --platform linux/amd64,linux/arm64` and push to a registry.
 
 ## What a screen machine needs
@@ -33,10 +45,13 @@ The image is built for the architecture of the machine that builds it. For both 
   profile blocks the namespaces Chromium isolates web pages with, and the app exits at once ("Zygote process exited
   prematurely"). The container also keeps the `SYS_CHROOT` capability for the same reason. Running Chromium with
   `--no-sandbox` instead would turn that isolation off.
-- **An X session with a window manager** on display `:0`. The app draws on the host's X server through
-  `/tmp/.X11-unix`, and Electron's kiosk mode needs a window manager to go full screen. Any desktop session works; a
-  bare kiosk can run Xorg with `matchbox-window-manager`. The X server must accept uid 1000:
-  `xhost +SI:localuser:<the user with uid 1000>`.
+- **The screen**, one of:
+  - With `k3s/wayland`: nothing on the host. The compositor container is privileged and opens `/dev/dri` and
+    `/dev/input` itself, as uid 1000; the app container stays unprivileged. Not yet tried on a real machine (see
+    LIMITATIONS.md).
+  - With `k3s/base`: an X session with a window manager on display `:0`, which accepts uid 1000
+    (`xhost +SI:localuser:<the user with uid 1000>`). Electron's kiosk mode needs the window manager to go full
+    screen; a bare kiosk can run Xorg with `matchbox-window-manager`.
 - **Persistent data** in `/var/lib/flowr-desktop/`, created on first start:
   - `flowr/`: the config and `device.json`, the id FlowR knows this machine by. Losing it makes the machine a new,
     unprovisioned device.
@@ -47,7 +62,7 @@ The image is built for the architecture of the machine that builds it. For both 
 ## Deploy
 
 ```bash
-kubectl apply -k docker/k3s/base
+kubectl apply -k docker/k3s/wayland
 ```
 
 To update, change the image in the DaemonSet; k3s replaces the container on every screen machine.
@@ -65,34 +80,27 @@ export KUBECONFIG=$(k3d kubeconfig write flowr-kiosk)
 ```
 
 ```bash
-docker build -t flowr-test-display:dev docker/test-display
+docker build --target test -t flowr-compositor:test docker/compositor
 ```
 
 `k3d image import` reports success but imports nothing when Docker Desktop uses the containerd image store, so import
 each image with `ctr`:
 
 ```bash
-for i in flowr-desktop:dev flowr-test-display:dev busybox:1.37; do docker pull -q $i 2>/dev/null; docker save --platform linux/arm64 $i | docker exec -i k3d-flowr-kiosk-server-0 ctr -n k8s.io images import --digests -; done
+for i in flowr-desktop:dev flowr-compositor:test flowr-compositor:dev busybox:1.37; do docker pull -q $i 2>/dev/null; docker save --platform linux/arm64 $i | docker exec -i k3d-flowr-kiosk-server-0 ctr -n k8s.io images import --digests -; done
 ```
 
 ```bash
-kubectl label node k3d-flowr-kiosk-server-0 flowr.taktik.be/screen=true && kubectl apply -k docker/k3s/test-display
+kubectl label node k3d-flowr-kiosk-server-0 flowr.taktik.be/screen=true && kubectl apply -k docker/k3s/wayland-test
 ```
 
-Watch the screen with a VNC viewer on `localhost:5900` after
-`kubectl -n flowr port-forward ds/flowr-desktop 5900:5900`, or take a screenshot:
+The virtual screen runs at 1920×1080 and 60 frames per second. Take a screenshot:
 
 ```bash
-kubectl -n flowr exec ds/flowr-desktop -c test-display -- sh -c 'DISPLAY=:0 import -window root png:-' > screen.png
+kubectl -n flowr exec ds/flowr-desktop -c compositor -- sh -c 'grim /tmp/s.png && cat /tmp/s.png' > screen.png
 ```
+
+or watch it with a VNC viewer on `localhost:5900` after `kubectl -n flowr port-forward ds/flowr-desktop 5900:5900`
+(no password: the server listens on the pod's localhost only).
 
 From inside k3d, the Mac is `host.k3d.internal`.
-
-## Not done yet
-
-- **GPU and sound.** Hardware video decoding needs `/dev/dri`, and sound needs `/dev/snd` or the host's
-  PulseAudio/PipeWire socket. A container only gets device access through privileged mode or a device plugin (for
-  example `squat/generic-device-plugin`), so this depends on the machines. Without `/dev/dri`, video decodes on the CPU.
-- **Widevine.** The image uses the standard Electron. A Widevine image would build with
-  `electron-builder.widevine.js`; on Linux Widevine is software-only (L3), as with the `.deb`.
-- **Tested only on k3d on a Mac**: no real screen, GPU, sound, kiosk session or multicast.

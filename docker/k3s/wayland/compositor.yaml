@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowr-desktop
+spec:
+  template:
+    spec:
+      initContainers:
+        # Started before the app and kept running (Kubernetes sidecar), so the Wayland socket exists when Electron starts.
+        - name: compositor
+          image: flowr-compositor:dev
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          env:
+            # No logind or seatd in the pod: cage opens the display and input devices itself.
+            - name: LIBSEAT_BACKEND
+              value: noop
+          securityContext:
+            # Device access to the GPU, the inputs and the console; the app container stays unprivileged.
+            privileged: true
+            runAsUser: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          startupProbe:
+            exec:
+              command: ['test', '-S', '/run/user/1000/wayland-0']
+            periodSeconds: 1
+          volumeMounts:
+            - name: wayland
+              mountPath: /run/user/1000
+            - name: dri
+              mountPath: /dev/dri
+            - name: input
+              mountPath: /dev/input
+            - name: udev
+              mountPath: /run/udev
+              readOnly: true
+      containers:
+        - name: flowr-desktop
+          args: ['--ozone-platform=wayland']
+          env:
+            - name: DISPLAY
+              $patch: delete
+            - name: XDG_RUNTIME_DIR
+              value: /run/user/1000
+            - name: WAYLAND_DISPLAY
+              value: wayland-0
+          volumeMounts:
+            - mountPath: /tmp/.X11-unix
+              $patch: delete
+            - name: wayland
+              mountPath: /run/user/1000
+      volumes:
+        - name: x11
+          $patch: delete
+        - name: wayland
+          emptyDir:
+            medium: Memory
+        - name: dri
+          hostPath:
+            path: /dev/dri
+        - name: input
+          hostPath:
+            path: /dev/input
+        - name: udev
+          hostPath:
+            path: /run/udev

@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowr-desktop
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: compositor
+          image: flowr-compositor:test
+          env:
+            - name: LIBSEAT_BACKEND
+              $patch: delete
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ['ALL']
+          volumeMounts:
+            - mountPath: /dev/dri
+              $patch: delete
+            - mountPath: /dev/input
+              $patch: delete
+            - mountPath: /run/udev
+              $patch: delete
+      containers:
+        - name: flowr-desktop
+          args: ['--ozone-platform=wayland', '--remote-debugging-port=9336']
+      volumes:
+        - name: dri
+          $patch: delete
+        - name: input
+          $patch: delete
+        - name: udev
+          $patch: delete

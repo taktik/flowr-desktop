@@ -1,0 +1,8 @@
+# The base with its own screen: a cage compositor container (docker/compositor) drives the machine's display and
+# input devices, and flowr-desktop draws on it through Wayland. The machine needs no desktop session or X server.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - path: compositor.yaml
