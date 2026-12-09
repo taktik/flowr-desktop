@@ -33,6 +33,16 @@ to a customer.
 - **Device id uses the host's MAC only with host networking.** The DaemonSet sets `hostNetwork: true`. In plain
   Docker without `--network host`, the MAC in the id is the container's and changes with each new container (the id
   itself is kept in `~/.flowr`).
+- **Hardware video decoding is off by default in Chromium on Linux.** With `/dev/dri` in the container, it also needs
+  the flags `--use-gl=angle --use-angle=gl --enable-features=AcceleratedVideoDecodeLinuxGL`
+  ([Chromium's VA-API doc](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/vaapi.md)); not tried yet.
+- **X11 shared memory.** The host X server's MIT-SHM extension only works when the container shares the host's IPC
+  namespace (`hostIPC: true`, x11docker's documented route). Without it drawing still works over the socket; not
+  measured on a real machine.
+- **Production signage stacks use Wayland instead of X11.** balena's browser block (v3) runs Chromium with
+  `--ozone-platform=wayland` against a Weston container, sharing the socket through `/run`, with `/dev/dri` and a
+  privileged container. A cage or Weston compositor in a second container is the alternative to needing an X session
+  on the host.
 - **One screen per machine.** The DaemonSet runs one app per labelled machine, on display `:0`.
 - **Not tested on a real machine yet**: only k3s in Docker on a Mac (k3d), with a virtual screen.
 
@@ -40,9 +50,14 @@ to a customer.
 
 - **Needs XQuartz** (`brew install --cask xquartz`): macOS has no X server, and Docker's Linux VM has no screen.
   `docker/run-on-mac.sh` opens XQuartz to TCP connections from this Mac only.
-- **No GPU, and it can't be fixed.** Docker Desktop's Linux VM has no access to the Mac's GPU, and XQuartz only offers
-  an OpenGL too old for Chromium. The script starts the app with `--disable-gpu`: rendering and video decoding run on
-  the CPU, so video may stutter.
+- **Unusable for video: about 1 frame per second.** Every frame travels as a raw image over TCP from Docker's VM to
+  XQuartz, without X's shared-memory shortcut. Measured: 1 fps in XQuartz, 60 fps for the same image drawing to a
+  screen inside Docker. XQuartz is good for a quick look at the settings page, nothing more.
+- **No GPU, and no tool fixes it.** Docker Desktop's Linux VM has no access to the Mac's GPU, and XQuartz only offers
+  an OpenGL too old for Chromium, so the script starts the app with `--disable-gpu`. Podman's libkrun gives Vulkan
+  compute only, not rendering ([Podman Desktop](https://podman-desktop.io/docs/podman/gpu)); OrbStack has no GUI
+  support ([docs](https://docs.orbstack.dev/machines)).
+- **Smoothest option on a Mac:** keep the screen inside Docker (`k3s/test-display`, 60 fps) and watch it over VNC.
 - **No sound.** The container has no audio device and XQuartz carries none.
 - **The device id's MAC is the Docker VM's**, not the Mac's.
 - The native macOS build is the way to run flowr-desktop on a Mac.
@@ -53,7 +68,11 @@ to a customer.
   the Windows desktop. Run the container from a WSL shell with WSLg's display and sound:
   `-e DISPLAY=:0 -e PULSE_SERVER=/mnt/wslg/PulseServer -v /tmp/.X11-unix:/tmp/.X11-unix -v /mnt/wslg:/mnt/wslg`.
   Older Windows: a separate X server such as VcXsrv, as with XQuartz.
-- **GPU only with extra drivers (not tested).** WSLg exposes the GPU as `/dev/dxg`, which needs Mesa's d3d12 driver
-  in the image; without it, rendering and video run on the CPU.
+- **Smooth display expected (not measured).** WSLg passes windows through shared memory across the VM boundary, not
+  as pixel copies over TCP ([WSLg](https://github.com/microsoft/wslg)).
+- **GPU only with extra setup (not tested).** Microsoft's
+  [container sample](https://github.com/microsoft/wslg/blob/main/samples/container/Containers.md) passes `/dev/dxg`,
+  mounts `/usr/lib/wsl` with `LD_LIBRARY_PATH=/usr/lib/wsl/lib`, and for video decoding `/dev/dri` with
+  `LIBVA_DRIVER_NAME=d3d12`. Without it, rendering and video run on the CPU.
 - **k3s doesn't run on Windows**, and Windows containers can't show windows. Windows kiosks keep the Windows installer.
 - **Not tested at all.**
