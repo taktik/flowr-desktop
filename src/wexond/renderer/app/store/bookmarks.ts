@@ -1,4 +1,4 @@
-import * as Datastore from 'nedb';
+import { Datastore } from '../utils/datastore';
 import { observable, computed, action } from 'mobx';
 import { getPath } from '~/shared/utils/paths/renderer';
 import { Bookmark } from '../models/bookmark';

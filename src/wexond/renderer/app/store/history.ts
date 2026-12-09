@@ -1,4 +1,4 @@
-import * as Datastore from 'nedb';
+import { Datastore } from '../utils/datastore';
 import { observable, computed, action } from 'mobx';
 import { HistoryItem, HistorySection } from '../models';
 import { getPath } from '~/shared/utils/paths/renderer';

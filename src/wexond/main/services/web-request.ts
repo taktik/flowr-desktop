@@ -1,6 +1,6 @@
 import { FiltersEngine, makeRequest, updateResponseHeadersWithCSP } from '@cliqz/adblocker'
 import Axios from 'axios'
-import { HeadersReceivedResponse, OnBeforeRequestListenerDetails, OnHeadersReceivedListenerDetails, Response, session } from 'electron'
+import { CallbackResponse, HeadersReceivedResponse, OnBeforeRequestListenerDetails, OnHeadersReceivedListenerDetails, session } from 'electron'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { resolve } from 'path'
 import { parse } from 'tldts'
@@ -100,7 +100,7 @@ export const runWebRequestService = (window: AppWindow): void => {
 
   // onBeforeRequest
   webviewRequest.onBeforeRequest(
-    (details: OnBeforeRequestListenerDetails, callback: (response: Response) => void) => {
+    (details: OnBeforeRequestListenerDetails, callback: (response: CallbackResponse) => void) => {
       if (engine && settings.isShieldToggled) {
         const tabId = getTabByWebContentsId(window, details.webContentsId)
         const { match, redirect } = engine.match(

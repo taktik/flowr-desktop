@@ -16,14 +16,21 @@ import HorizontalScrollbar from '~/renderer/app/components/HorizontalScrollbar'
 import store from '.'
 import { ipcRenderer } from 'electron'
 import { backToFlowr, getColorBrightness } from '../utils'
-import Vibrant = require('node-vibrant/lib/index')
+import { Vibrant } from 'node-vibrant/browser'
+
+interface AddTabMessage {
+  id: number
+  title: string
+  icon?: Uint8Array<ArrayBuffer>
+  active?: boolean
+}
 
 export class TabsStore {
   @observable
-  public isDragging: boolean = false
+  public isDragging = false
 
   @observable
-  public scrollbarVisible: boolean = false
+  public scrollbarVisible = false
 
   @observable
   public hoveredTabId: number
@@ -34,12 +41,12 @@ export class TabsStore {
   @observable
   public scrollable = false
 
-  public removedTabs: number = 0
+  public removedTabs = 0
 
-  public lastScrollLeft: number = 0
-  public lastMouseX: number = 0
-  public mouseStartX: number = 0
-  public tabStartX: number = 0
+  public lastScrollLeft = 0
+  public lastMouseX = 0
+  public mouseStartX = 0
+  public tabStartX = 0
 
   public closedUrl = ''
 
@@ -49,7 +56,7 @@ export class TabsStore {
   private rearrangeTabsTimer = {
     canReset: false,
     time: 0,
-    interval: null as any,
+    interval: null as NodeJS.Timeout | null,
   }
 
   constructor(public readonly maxTab: number) {
@@ -70,13 +77,13 @@ export class TabsStore {
       this.rearrangeTabsTimer.time++
     }, 1000)
 
-    ipcRenderer.on('tabs-resize', (e: any) => {
+    ipcRenderer.on('tabs-resize', () => {
       this.updateTabsBounds(false)
     })
 
     ipcRenderer.on(
       'api-tabs-create',
-      (e: any, options: chrome.tabs.CreateProperties, isNext: boolean) => {
+      (e: Electron.IpcRendererEvent, options: chrome.tabs.CreateProperties, isNext: boolean) => {
         if (isNext) {
           const index =
             store.tabGroups.currentGroup.tabs.indexOf(this.selectedTab) + 1
@@ -87,53 +94,23 @@ export class TabsStore {
       },
     )
 
-    ipcRenderer.on('add-tab', async (e: any, options: any) => {
-      let tab = this.list.find(x => x.id === options.id)
+    ipcRenderer.on('add-tab', (e: Electron.IpcRendererEvent, options: AddTabMessage) => void this.onAddTab(options))
 
-      if (tab) {
-        tab.isClosing = false
-        this.updateTabsBounds(true)
-        clearTimeout(tab.removeTimeout)
-
-        if (options.active) {
-          tab.select()
-        }
-      } else {
-        tab = this.addTab({}, true)
-        tab.id = options.id
-        tab.title = options.title
-        if (options.icon) {
-          try {
-            tab.favicon = URL.createObjectURL(new Blob([options.icon]))
-
-            const palette = await Vibrant.from(options.icon).getPalette()
-            if (getColorBrightness(palette.Vibrant.hex) < 170) {
-              tab.background = palette.Vibrant.hex
-            }
-          } catch (e) {
-            console.error('Failed to set the icon', e)
-          }
-        }
-
-        tab.select()
-      }
-    })
-
-    ipcRenderer.on('remove-tab', (e: any, id: number) => {
+    ipcRenderer.on('remove-tab', (e: Electron.IpcRendererEvent, id: number) => {
       const tab = this.getTabById(id)
       if (tab) {
         tab.close()
       }
     })
 
-    ipcRenderer.on('update-tab-title', (e: any, data: any) => {
+    ipcRenderer.on('update-tab-title', (e: Electron.IpcRendererEvent, data: { id: number; title: string }) => {
       const tab = this.getTabById(data.id)
       if (tab) {
         tab.title = data.title
       }
     })
 
-    ipcRenderer.on('select-tab', (e: any, id: number) => {
+    ipcRenderer.on('select-tab', (e: Electron.IpcRendererEvent, id: number) => {
       const tab = this.getTabById(id)
       if (tab) {
         tab.select()
@@ -143,7 +120,7 @@ export class TabsStore {
     ipcRenderer.on(
       'found-in-page',
       (
-        e: any,
+        e: Electron.IpcRendererEvent,
         { activeMatchOrdinal, matches, requestId }: Electron.FoundInPageResult,
       ) => {
         const tab = this.list.find(x => x.findRequestId === requestId)
@@ -155,43 +132,75 @@ export class TabsStore {
     )
   }
 
-  public resetRearrangeTabsTimer() {
+  private async onAddTab(options: AddTabMessage): Promise<void> {
+    let tab = this.list.find(x => x.id === options.id)
+
+    if (tab) {
+      tab.isClosing = false
+      this.updateTabsBounds(true)
+      clearTimeout(tab.removeTimeout)
+
+      if (options.active) {
+        tab.select()
+      }
+    } else {
+      tab = this.addTab({}, true)
+      tab.id = options.id
+      tab.title = options.title
+      if (options.icon) {
+        try {
+          tab.favicon = URL.createObjectURL(new Blob([options.icon]))
+
+          const palette = await Vibrant.from(tab.favicon).getPalette()
+          if (getColorBrightness(palette.Vibrant.hex) < 170) {
+            tab.background = palette.Vibrant.hex
+          }
+        } catch (error) {
+          console.error('Failed to set the icon', error)
+        }
+      }
+
+      tab.select()
+    }
+  }
+
+  public resetRearrangeTabsTimer(): void {
     this.rearrangeTabsTimer.time = 0
     this.rearrangeTabsTimer.canReset = true
   }
 
   @action
-  public onResize = (e: Event) => {
+  public onResize = (e: Event): void => {
     if (e.isTrusted) {
       this.removedTabs = 0
       this.updateTabsBounds(false)
     }
   }
 
-  public get containerWidth() {
+  public get containerWidth(): number {
     if (this.containerRef.current) {
       return this.containerRef.current.offsetWidth
     }
     return 0
   }
 
-  public get selectedTab() {
+  public get selectedTab(): Tab | undefined {
     return this.getTabById(store.tabGroups.currentGroup.selectedTabId)
   }
 
-  public get hoveredTab() {
+  public get hoveredTab(): Tab | undefined {
     return this.getTabById(this.hoveredTabId)
   }
 
-  public getTabById(id: number) {
+  public getTabById(id: number): Tab | undefined {
     return this.list.find(x => x.id === id)
   }
 
   @observable
-  public isMaxTab: boolean = false
+  public isMaxTab = false
 
   @action
-  public addTab(options = defaultTabOptions, isWindow: boolean = false) {
+  public addTab(options = defaultTabOptions, isWindow = false): Tab {
     this.isMaxTab = this.list.length >= this.maxTab
     if (this.isMaxTab) {
       throw Error('max number of tab reach')
@@ -229,8 +238,11 @@ export class TabsStore {
     return tab
   }
 
-  public removeTab(id: number) {
-    (this.list as any).remove(this.getTabById(id))
+  public removeTab(id: number): void {
+    const index = this.list.findIndex(tab => tab.id === id)
+    if (index !== -1) {
+      this.list.splice(index, 1)
+    }
     this.isMaxTab = this.list.length >= this.maxTab
     if (this.list.length < 1) {
       backToFlowr()
@@ -238,13 +250,13 @@ export class TabsStore {
   }
 
   @action
-  public updateTabsBounds(animation: boolean) {
+  public updateTabsBounds(animation: boolean): void {
     this.setTabsWidths(animation)
     this.setTabsLefts(animation)
   }
 
   @action
-  public setTabsWidths(animation: boolean) {
+  public setTabsWidths(animation: boolean): void {
     const tabs = this.list.filter(
       x => !x.isClosing && x.tabGroupId === store.tabGroups.currentGroupId,
     )
@@ -260,7 +272,7 @@ export class TabsStore {
   }
 
   @action
-  public setTabsLefts(animation: boolean) {
+  public setTabsLefts(animation: boolean): void {
     const tabs = this.list.filter(
       x => !x.isClosing && x.tabGroupId === store.tabGroups.currentGroupId,
     )
@@ -282,7 +294,7 @@ export class TabsStore {
   }
 
   @action
-  public replaceTab(firstTab: Tab, secondTab: Tab) {
+  public replaceTab(firstTab: Tab, secondTab: Tab): void {
     secondTab.setLeft(firstTab.getLeft(true), true)
 
     const index = this.list.indexOf(secondTab)
@@ -291,7 +303,7 @@ export class TabsStore {
     this.list[index] = firstTab
   }
 
-  public getTabsToReplace(callingTab: Tab, direction: string) {
+  public getTabsToReplace(callingTab: Tab, direction: string): void {
     const tabs = this.list
 
     const index = tabs.indexOf(callingTab)
@@ -318,7 +330,7 @@ export class TabsStore {
   }
 
   @action
-  public onMouseUp = () => {
+  public onMouseUp = (): void => {
     const selectedTab = this.selectedTab
 
     this.isDragging = false
@@ -331,7 +343,7 @@ export class TabsStore {
   }
 
   @action
-  public onMouseMove = (e: any) => {
+  public onMouseMove = (e: MouseEvent): void => {
     const tabGroup = store.tabGroups.currentGroup
     if (!tabGroup) return
 
@@ -388,24 +400,24 @@ export class TabsStore {
 
   public animateProperty(
     property: string,
-    obj: any,
+    obj: object,
     value: number,
     animation: boolean,
-  ) {
+  ): void {
     if (obj) {
-      const props: any = {
-        ease: animation ? TAB_ANIMATION_EASING : null,
+      const props: gsap.TweenVars = {
+        ease: animation ? TAB_ANIMATION_EASING : undefined,
+        [property]: value,
       }
-      props[property] = value
       TweenLite.to(obj, animation ? TAB_ANIMATION_DURATION : 0, props)
     }
   }
 
-  public emitEvent(name: string, ...data: any[]) {
+  public emitEvent(name: string, ...data: unknown[]): void {
     ipcRenderer.send('emit-tabs-event', name, ...data)
   }
 
-  public onNewTab() {
+  public onNewTab(): void {
     const { selectedTab } = store.tabs
     if (selectedTab) {
       selectedTab.unselect()
