@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowr-desktop
+spec:
+  template:
+    spec:
+      initContainers:
+        # Started before the app and kept running (Kubernetes sidecar), so the X server is up when Electron starts.
+        - name: test-display
+          image: flowr-test-display:dev
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            seccompProfile:
+              type: RuntimeDefault
+          startupProbe:
+            exec:
+              command: ['test', '-S', '/tmp/.X11-unix/X0']
+            periodSeconds: 1
+          volumeMounts:
+            - name: x11
+              mountPath: /tmp/.X11-unix
+      containers:
+        - name: flowr-desktop
+          args: ['--remote-debugging-port=9336']
+      volumes:
+        - name: x11
+          hostPath: null
+          emptyDir: {}

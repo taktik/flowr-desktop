@@ -1,0 +1,8 @@
+# The base with a stand-in screen (docker/test-display) instead of the machine's own X server, for a k3s
+# without a display such as k3d on a Mac. Watch it over VNC through `kubectl port-forward`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - path: display-sidecar.yaml

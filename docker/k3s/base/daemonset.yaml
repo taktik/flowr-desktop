@@ -1,0 +1,93 @@
+# One flowr-desktop per screen machine: label each one with `kubectl label node <name> flowr.taktik.be/screen=true`.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowr-desktop
+  labels:
+    app: flowr-desktop
+spec:
+  selector:
+    matchLabels:
+      app: flowr-desktop
+  template:
+    metadata:
+      labels:
+        app: flowr-desktop
+    spec:
+      nodeSelector:
+        flowr.taktik.be/screen: 'true'
+      # The machine's own network: real MAC addresses (useRealMacAddress), multicast streams and casting.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        # Docker's default seccomp profile plus the namespace calls Chromium's sandbox needs (docker/seccomp-chromium.json),
+        # copied to /var/lib/kubelet/seccomp/profiles/ on each screen machine.
+        seccompProfile:
+          type: Localhost
+          localhostProfile: profiles/flowr-chromium.json
+      initContainers:
+        # hostPath folders are created owned by root; the app runs as uid 1000.
+        - name: data-owner
+          image: busybox:1.37
+          command: ['chown', '1000:1000', '/data/flowr', '/data/flowr-electron']
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            capabilities:
+              drop: ['ALL']
+              add: ['CHOWN']
+          volumeMounts:
+            - name: flowr-data
+              mountPath: /data/flowr
+            - name: flowr-electron-data
+              mountPath: /data/flowr-electron
+      containers:
+        - name: flowr-desktop
+          image: flowr-desktop:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DISPLAY
+              value: ':0'
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ['ALL']
+              # Chromium's sandbox chroots each renderer inside its user namespace, which this bound must allow.
+              add: ['SYS_CHROOT']
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: flowr-data
+              mountPath: /home/flowr/.flowr
+            - name: flowr-electron-data
+              mountPath: /home/flowr/.flowr-electron
+            - name: x11
+              mountPath: /tmp/.X11-unix
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        # Config and device id: losing this folder makes FlowR see a new, unprovisioned device.
+        - name: flowr-data
+          hostPath:
+            path: /var/lib/flowr-desktop/flowr
+            type: DirectoryOrCreate
+        - name: flowr-electron-data
+          hostPath:
+            path: /var/lib/flowr-desktop/flowr-electron
+            type: DirectoryOrCreate
+        # The X server of the machine's own session.
+        - name: x11
+          hostPath:
+            path: /tmp/.X11-unix
+            type: Directory
+        # Chromium crashes with the container runtime's 64 MB default.
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
