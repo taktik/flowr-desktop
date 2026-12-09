@@ -1,5 +1,5 @@
-import * as Datastore from 'nedb';
-import { observable, computed, action } from 'mobx';
+import { Datastore } from '../utils/datastore';
+import { observable, computed, action, makeObservable } from 'mobx';
 import { getPath } from '~/shared/utils/paths/renderer';
 import { Bookmark } from '../models/bookmark';
 
@@ -40,6 +40,7 @@ export class BookmarksStore {
   }
 
   constructor() {
+    makeObservable(this);
     this.load();
   }
 

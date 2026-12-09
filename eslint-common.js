@@ -30,8 +30,25 @@ module.exports = {
 		'prefer-const': 'warn',
 		'@typescript-eslint/no-useless-constructor': 'warn',
 		'@typescript-eslint/no-floating-promises': 'error',
-		'@typescript-eslint/prefer-nullish-coalescing': 'warn',
+		// Needs strictNullChecks, which this project doesn't turn on.
+		'@typescript-eslint/prefer-nullish-coalescing': 'off',
 		'@typescript-eslint/prefer-optional-chain': 'warn',
+		'@typescript-eslint/no-unused-vars': ['warn', { caughtErrors: 'none' }],
+		// Rules typescript-eslint 4's recommended sets had, which version 8 moved out of them
+		'@typescript-eslint/explicit-module-boundary-types': 'warn',
+		'@typescript-eslint/no-inferrable-types': 'error',
+		'@typescript-eslint/no-empty-function': 'error',
+		'@typescript-eslint/adjacent-overload-signatures': 'error',
+		// Rules typescript-eslint 8 added to its recommended sets, left off until the code is brought up to them
+		'@typescript-eslint/no-unsafe-argument': 'off',
+		'@typescript-eslint/no-require-imports': 'off',
+		'@typescript-eslint/no-unused-expressions': 'off',
+		'@typescript-eslint/no-unsafe-enum-comparison': 'off',
+		'@typescript-eslint/no-unsafe-declaration-merging': 'off',
+		'@typescript-eslint/prefer-promise-reject-errors': 'off',
+		'@typescript-eslint/no-duplicate-type-constituents': 'off',
+		'@typescript-eslint/no-unsafe-unary-minus': 'off',
+		'@typescript-eslint/no-unnecessary-type-assertion': 'off',
 		// you must disable the base rule as it can report incorrect errors
 		'no-shadow': 'off',
 		'@typescript-eslint/no-shadow': ['warn'],

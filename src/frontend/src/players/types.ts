@@ -18,7 +18,7 @@ type FfmpegPipelinesParams = {
   audioPid?: number,
   subtitlesPid?: number,
   deinterlace?: boolean,
-  errorHandler(error: PlayerError): void,
+  errorHandler: (error: PlayerError) => void,
 }
 
 export type {

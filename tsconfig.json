@@ -18,8 +18,11 @@
     "experimentalDecorators": true,
     "baseUrl": "./",
     "resolveJsonModule": true,
+    "skipLibCheck": true,
     "paths": {
-      "~/*": ["./src/wexond/*"]
+      "~/*": ["./src/wexond/*"],
+      "icojs/browser": ["./node_modules/icojs/dist/browser/index.d.ts"],
+      "node-vibrant/browser": ["./node_modules/node-vibrant/dist/cjs/browser.d.cts"]
     }
   },
   "include": ["./src/**/*.ts", "./src/**/*.tsx", "./*.js", "./script/*.mjs"]

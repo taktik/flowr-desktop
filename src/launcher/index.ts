@@ -204,7 +204,7 @@ async function main() {
     })
 
     // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    ipcMain.on('open-browser', async (event: Event, options: Omit<WexondOptions, 'enableVirtualKeyboard'>) => {
+    ipcMain.on('open-browser', async (event: IpcMainEvent, options: Omit<WexondOptions, 'enableVirtualKeyboard'>) => {
       await openBrowserWindow(flowrStore, isDebugMode(), options)
     })
 
@@ -278,7 +278,7 @@ async function main() {
         return { action: 'deny' }
       })
 
-      ipcMain.on('flowrLanguageChanged', (e: Event, lang: string) => applicationManager.languageChanged(lang))
+      ipcMain.on('flowrLanguageChanged', (e: IpcMainEvent, lang: string) => applicationManager.languageChanged(lang))
     } catch (e) {
       console.error('Error in init', e)
     }

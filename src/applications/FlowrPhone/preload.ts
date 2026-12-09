@@ -1,56 +1,55 @@
-import type { IpcRenderer } from 'electron'
+import { ipcRenderer } from 'electron'
+import * as react from 'react'
+import * as reactDom from 'react-dom'
+import * as reactDomClient from 'react-dom/client'
+import * as typescriptStateMachine from 'typescript-state-machine'
+import * as reactFontawesome from '@fortawesome/react-fontawesome'
+import * as fontawesomeSvgCore from '@fortawesome/fontawesome-svg-core'
+import * as freeSolidSvgIcons from '@fortawesome/free-solid-svg-icons'
+import * as styledComponents from 'styled-components'
+import * as moment from 'moment'
 import { VirtualKeyboardEvent } from '../../keyboard/events'
 
 declare global {
-  namespace NodeJS {
-    interface Global {
-      require: any
-      ipcRenderer: IpcRenderer
-      process: Process
-      openKeyboard: () => void
-      closeKeyboard: () => void
-    }
-  }
-
   interface Window {
     global: Window
   }
 }
 
 const production = process.env.NODE_ENV !== 'dev' && process.env.NODE_ENV !== 'development'
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-const nodeRequire = {
-  'react': require('react'),
-  'react-dom': require('react-dom'),
-  'typescript-state-machine': require('typescript-state-machine'),
-  '@fortawesome/react-fontawesome': require('@fortawesome/react-fontawesome'),
-  '@fortawesome/fontawesome-svg-core': require('@fortawesome/fontawesome-svg-core'),
-  '@fortawesome/free-solid-svg-icons': require('@fortawesome/free-solid-svg-icons'),
-  'styled-components': require('styled-components'),
-  'moment': require('moment'),
+const nodeRequire: Record<string, unknown> = {
+  'react': react,
+  'react-dom': reactDom,
+  'react-dom/client': reactDomClient,
+  'typescript-state-machine': typescriptStateMachine,
+  '@fortawesome/react-fontawesome': reactFontawesome,
+  '@fortawesome/fontawesome-svg-core': fontawesomeSvgCore,
+  '@fortawesome/free-solid-svg-icons': freeSolidSvgIcons,
+  'styled-components': styledComponents,
+  'moment': moment,
 }
-const ipcRenderer = require('electron').ipcRenderer
-/* eslint-enable @typescript-eslint/no-unsafe-assignment */
 
 process.once('loaded', () => {
-  window.global = window.global || (window as any)
+  window.global = window.global || window
 
-  global.require = (moduleName: string): any => {
-    const requiredModule = nodeRequire[moduleName]
+  Object.assign(globalThis, {
+    require: (moduleName: string): unknown => {
+      const requiredModule = nodeRequire[moduleName]
 
-    if (!requiredModule) {
-      throw Error(`Cannot find module ${moduleName}. It must be explicitely exported from the preload script.`)
-    }
+      if (!requiredModule) {
+        throw Error(`Cannot find module ${moduleName}. It must be explicitely exported from the preload script.`)
+      }
 
-    return requiredModule
-  }
-  global.ipcRenderer = ipcRenderer
+      return requiredModule
+    },
+    ipcRenderer,
+    openKeyboard: () => ipcRenderer.send(VirtualKeyboardEvent.OPEN),
+    closeKeyboard: () => ipcRenderer.send(VirtualKeyboardEvent.CLOSE),
+  })
 
   if (!production) {
-    global.process = process
+    Object.assign(globalThis, { process })
   }
-  global.openKeyboard = () => ipcRenderer.send(VirtualKeyboardEvent.OPEN)
-  global.closeKeyboard = () => ipcRenderer.send(VirtualKeyboardEvent.CLOSE)
 })
 
 export {}

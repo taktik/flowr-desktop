@@ -1,14 +1,14 @@
-import * as Datastore from 'nedb';
-import { parse } from 'icojs/browser'
-import * as fileType from 'file-type'
+import { decodeIco, isIco } from 'icojs/browser'
 
 import { Favicon } from '../models';
 import { getPath } from '~/shared/utils/paths/renderer';
 import { requestURL } from '../utils/network';
-import { observable } from 'mobx';
+import { Datastore } from '../utils/datastore';
+import { observable, makeObservable } from 'mobx';
 
-const convertIcoToPng = async (icoData: ArrayBuffer) => {
-  const images = await parse(icoData, 'image/png')
+const convertIcoToPng = async (icoData: Buffer) => {
+  // A copy: a small Buffer is a view on a larger shared pool, so its .buffer holds other bytes too.
+  const images = await decodeIco(new Uint8Array(icoData).buffer, 'image/png')
   return images[0]?.buffer
 };
 
@@ -36,6 +36,7 @@ export class FaviconsStore {
   public faviconsBuffers: { [key: string]: Buffer } = {};
 
   constructor() {
+    makeObservable(this);
     this.load();
   }
 
@@ -59,11 +60,9 @@ export class FaviconsStore {
         throw new Error('404 favicon not found');
       }
 
-      let data = Buffer.from(res.data, 'binary');
+      let data: Buffer = Buffer.from(res.data, 'binary');
 
-      const type = fileType(data);
-
-      if (type && type.ext === 'ico') {
+      if (isIco(data)) {
         data = await readImage(await convertIcoToPng(data));
       }
 

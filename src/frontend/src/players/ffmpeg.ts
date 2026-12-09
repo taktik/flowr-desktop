@@ -1,5 +1,5 @@
 import * as Ffmpeg from '@taktik/fluent-ffmpeg'
-import * as ffmpegPath from 'ffmpeg-static'
+import type ffmpegStaticPath from 'ffmpeg-static'
 import { Readable, Writable } from 'stream'
 import { resolve } from 'path'
 import { app } from 'electron'
@@ -33,7 +33,14 @@ function handleError(
 
 const log = getLogger('FlowrFfmpeg')
 
-Ffmpeg.setFfmpegPath(resolve(app.getAppPath(), ffmpegPath))
+// The package's types declare a default export, but it is `module.exports = path`.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const ffmpegPath = require('ffmpeg-static') as typeof ffmpegStaticPath
+if (ffmpegPath) {
+  Ffmpeg.setFfmpegPath(resolve(app.getAppPath(), ffmpegPath))
+} else {
+  log.error(`ffmpeg-static has no ffmpeg binary for ${process.platform}-${process.arch}: the ffmpeg players can't start`)
+}
 
 /**
  * The container formats we use as ffmpeg's outputs
