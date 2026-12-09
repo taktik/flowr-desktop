@@ -100,7 +100,10 @@ The virtual screen runs at 1920×1080 and 60 frames per second. Take a screensho
 kubectl -n flowr exec ds/flowr-desktop -c compositor -- sh -c 'grim /tmp/s.png && cat /tmp/s.png' > screen.png
 ```
 
-or watch it with a VNC viewer on `localhost:5900` after `kubectl -n flowr port-forward ds/flowr-desktop 5900:5900`
-(no password: the server listens on the pod's localhost only).
+or use it in a browser after `kubectl -n flowr port-forward ds/flowr-desktop 6080:6080`:
+`http://localhost:6080/vnc.html?autoconnect=1&resize=scale` (noVNC; no password, so forward it to localhost only).
+Without k3s, the same works with two containers sharing a volume as `/run/user/1000`: `flowr-compositor:test`
+published on `127.0.0.1:6080`, and `flowr-desktop:dev` with `--ozone-platform=wayland`,
+`XDG_RUNTIME_DIR=/run/user/1000` and `WAYLAND_DISPLAY=wayland-0`.
 
 From inside k3d, the Mac is `host.k3d.internal`.
