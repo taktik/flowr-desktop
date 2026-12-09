@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as ReactDOM from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { Phone, PhoneProps } from './phone'
 import styled from 'styled-components'
 import { fonts } from '../fonts'
@@ -86,7 +86,7 @@ window.ipcRenderer.invoke('initProps')
     return defaultPhoneProps
   })
   .then((props) => {
-    ReactDOM.render(<StyledPhone
+    createRoot(document.getElementById('phone')).render(<StyledPhone
         capabilities={props.capabilities}
         currentUser={props.currentUser}
         favorites={props.favorites}
@@ -95,6 +95,6 @@ window.ipcRenderer.invoke('initProps')
         phoneServer={props.server}
         registerProps={props.registerProps}
         applyExternalPhoneNumberPrefix={props.applyExternalPhoneNumberPrefix ?? true}
-    />, document.getElementById('phone'))
+    />)
   })
   .catch((error) => window.ipcRenderer.send('phone-error', error))

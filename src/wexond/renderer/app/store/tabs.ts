@@ -1,4 +1,4 @@
-import { observable, action } from 'mobx'
+import { observable, action, makeObservable } from 'mobx'
 import * as React from 'react'
 import { TweenLite } from 'gsap'
 
@@ -60,6 +60,7 @@ export class TabsStore {
   }
 
   constructor(public readonly maxTab: number) {
+    makeObservable(this)
     window.addEventListener('mouseup', this.onMouseUp)
     window.addEventListener('mousemove', this.onMouseMove)
     window.addEventListener('resize', this.onResize)

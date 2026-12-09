@@ -1,4 +1,4 @@
-import { observable, computed, action } from 'mobx'
+import { observable, computed, action, makeObservable } from 'mobx'
 import * as React from 'react'
 import { ipcRenderer, IpcRendererEvent } from 'electron'
 import { Vibrant } from 'node-vibrant/browser'
@@ -137,6 +137,7 @@ export class Tab {
     tabGroupId: number,
     isWindow: boolean,
   ) {
+    makeObservable(this)
     this.isWindow = isWindow
     this.tabGroupId = tabGroupId
 

@@ -4,7 +4,7 @@ import { Favicon } from '../models';
 import { getPath } from '~/shared/utils/paths/renderer';
 import { requestURL } from '../utils/network';
 import { Datastore } from '../utils/datastore';
-import { observable } from 'mobx';
+import { observable, makeObservable } from 'mobx';
 
 const convertIcoToPng = async (icoData: Buffer) => {
   // A copy: a small Buffer is a view on a larger shared pool, so its .buffer holds other bytes too.
@@ -36,6 +36,7 @@ export class FaviconsStore {
   public faviconsBuffers: { [key: string]: Buffer } = {};
 
   constructor() {
+    makeObservable(this);
     this.load();
   }
 

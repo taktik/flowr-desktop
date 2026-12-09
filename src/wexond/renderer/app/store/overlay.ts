@@ -1,4 +1,4 @@
-import { observable, computed } from 'mobx';
+import { observable, computed, makeObservable } from 'mobx';
 import * as React from 'react';
 import { ipcRenderer } from 'electron';
 import store from '.';
@@ -48,7 +48,7 @@ export class OverlayStore {
   private timeout: any;
 
   @computed
-  public get searchBoxValue() {
+  public get searchBoxValue(): string {
     return this._searchBoxValue;
   }
 
@@ -58,10 +58,11 @@ export class OverlayStore {
   }
 
   constructor() {
+    makeObservable(this);
     window.addEventListener('keydown', this.onWindowKeyDown);
   }
 
-  public onWindowKeyDown = (e: KeyboardEvent) => {
+  public onWindowKeyDown = (e: KeyboardEvent): void => {
     if (!this._visible || e.keyCode !== 27) return; // Escape
 
     if (this.currentContent !== 'default') {
@@ -72,29 +73,8 @@ export class OverlayStore {
   };
 
   @computed
-  public get visible() {
+  public get visible(): boolean {
     return this._visible;
-  }
-
-  @computed
-  public get isBookmarked() {
-    if (!store.tabs.selectedTab) return false;
-
-    return !!store.bookmarks.list.find(
-      x => x.url === store.tabs.selectedTab.url,
-    );
-  }
-
-  public async show() {
-    clearTimeout(this.timeout);
-
-    if (this.scrollRef.current) {
-      this.scrollRef.current.scrollTop = 0;
-    }
-
-    ipcRenderer.send('browserview-hide');
-
-    this._visible = true;
   }
 
   public set visible(val: boolean) {
@@ -123,9 +103,9 @@ export class OverlayStore {
       ipcRenderer.send('window-focus');
 
       if (!this.isNewTab) {
-        store.tabs.selectedTab
+        void store.tabs.selectedTab
           .callViewMethod('webContents.getURL')
-          .then(async (url: string) => {
+          .then((url: string) => {
             this.searchBoxValue = url;
             this.inputRef.current.focus();
             this.inputRef.current.select();
@@ -143,7 +123,28 @@ export class OverlayStore {
     }
   }
 
-  public suggest() {
+  @computed
+  public get isBookmarked(): boolean {
+    if (!store.tabs.selectedTab) return false;
+
+    return !!store.bookmarks.list.find(
+      x => x.url === store.tabs.selectedTab.url,
+    );
+  }
+
+  public show(): void {
+    clearTimeout(this.timeout);
+
+    if (this.scrollRef.current) {
+      this.scrollRef.current.scrollTop = 0;
+    }
+
+    ipcRenderer.send('browserview-hide');
+
+    this._visible = true;
+  }
+
+  public suggest(): void {
     const { suggestions } = store;
     const input = this.inputRef.current;
 
@@ -151,7 +152,7 @@ export class OverlayStore {
       autoComplete(input.value, lastSuggestion);
     }
 
-    suggestions.load(input).then(suggestion => {
+    void suggestions.load(input).then(suggestion => {
       lastSuggestion = suggestion;
       if (this.canSuggest) {
         autoComplete(
