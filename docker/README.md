@@ -1,7 +1,8 @@
 # flowr-desktop in Docker and k3s
 
 Runs the Linux build of flowr-desktop in a container, one per screen machine, managed by k3s. This is a prototype:
-tested on k3s in Docker on an Apple Silicon Mac (k3d), not yet on a real screen machine.
+tested on k3s in Docker on an Apple Silicon Mac (k3d), not yet on a real screen machine. What it can't do on each
+platform: [LIMITATIONS.md](LIMITATIONS.md).
 
 | File | What it is |
 | --- | --- |
@@ -10,6 +11,7 @@ tested on k3s in Docker on an Apple Silicon Mac (k3d), not yet on a real screen 
 | `k3s/base` | The DaemonSet for screen machines: the host's X server, network and data folders |
 | `k3s/test-display` | The base with a stand-in screen, for a k3s without a display |
 | `test-display/Dockerfile` | That stand-in screen: Xvfb, a kiosk window manager, VNC and ImageMagick |
+| `run-on-mac.sh` | Runs the image on a Mac, in an XQuartz window |
 
 ## Build the image
 
