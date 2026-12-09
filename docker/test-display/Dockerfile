@@ -5,7 +5,9 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends imagemagick matchbox-window-manager x11vnc xvfb \
   && rm -rf /var/lib/apt/lists/*
 ENV SCREEN_SIZE=1920x1080x24
+# macOS Screen Sharing refuses a VNC server without a password.
+ENV VNC_PASSWORD=flowr
 # -ac: any local client may connect; acceptable only because this display exists for tests.
 CMD Xvfb :0 -screen 0 "$SCREEN_SIZE" -ac -nolisten tcp & \
   sleep 1 && (matchbox-window-manager -display :0 -use_titlebar no &) && \
-  exec x11vnc -display :0 -forever -shared -nopw -rfbport 5900 -quiet
+  exec x11vnc -display :0 -forever -shared -passwd "$VNC_PASSWORD" -rfbport 5900 -quiet
