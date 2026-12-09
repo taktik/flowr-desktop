@@ -44,8 +44,8 @@ export const DEFAULT_FRONTEND_STORE: IFlowrStore = {
       mode: VirtualKeyboardMode.INTERNAL,
   },
 }
-export async function initFlowrConfig(data: IFlowrStore | null): Promise<void> {
-  await initConfigData(join(FlowrDataDir, `${FRONTEND_CONFIG_NAME}.json`), data)
+export function initFlowrConfig(data: IFlowrStore | null): void {
+  initConfigData(join(FlowrDataDir, `${FRONTEND_CONFIG_NAME}.json`), data)
 }
 const DEVICE_DETAIL_PATH = join(FlowrDataDir, 'device.json')
 const devicesDetailsHelper = new DeviceDetailHelper(DEVICE_DETAIL_PATH)

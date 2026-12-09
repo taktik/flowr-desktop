@@ -11,6 +11,7 @@ import { ApplicationManager } from '../application-manager/application-manager'
 import { openDevTools } from '../common/devTools'
 import { FullScreenManager } from '../common/fullscreen'
 import { existsSync } from 'fs';
+import { ensureDirSync } from 'fs-extra'
 
 import {
   buildBrowserWindowConfig,
@@ -64,11 +65,29 @@ protocol.registerSchemesAsPrivileged([
 
 async function main() {
   const migrateUserPreferences = getMigrateUserPreferences(`${FRONTEND_CONFIG_NAME}.json`)
-  await initFlowrConfig(migrateUserPreferences)
 
   const userAppData = resolve(homedir(), '.flowr-electron')
 
   app.setPath('userData', userAppData)
+  ensureDirSync(userAppData)
+
+  /*
+    Configure the log file before reading any config file: initFlowrConfig can fail to read
+    an existing config, and that failure must land in this log file rather than wherever
+    electron-log would resolve a path from on its first write.
+  */
+  log.transports.file.level = 'verbose'
+  log.transports.file.file = resolve(app.getPath('userData'), 'log.log')
+  log.transports.file.maxSize = 10 * 1024 * 1024
+
+  // Before any config write: a second instance must not rewrite the files the first one is using.
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+    return
+  }
+
+  initFlowrConfig(migrateUserPreferences)
+
   app.on('session-created', (sess: Session) => {
     sess.protocol.handle('local-file', (request: { url: string }) => {
       const requestedPath = new URL(request.url).pathname;
@@ -88,26 +107,18 @@ async function main() {
       }
     })
   })
-  log.transports.file.level = 'verbose'
-  log.transports.file.file = resolve(app.getPath('userData'), 'log.log')
   setWexondLog(log)
   ipcMain.setMaxListeners(0)
 
   let flowrWindow: FlowrWindow | undefined = undefined
   let browserWindow: BrowserWindow | undefined = undefined
 
-  const gotTheLock = app.requestSingleInstanceLock()
-
-  if (!gotTheLock) {
-    app.quit()
-  } else {
-    app.on('second-instance', () => {
-      if (flowrWindow) {
-        if (flowrWindow.isMinimized()) flowrWindow.restore()
-        flowrWindow.focus()
-      }
-    })
-  }
+  app.on('second-instance', () => {
+    if (flowrWindow) {
+      if (flowrWindow.isMinimized()) flowrWindow.restore()
+      flowrWindow.focus()
+    }
+  })
 
   process.on('uncaughtException', error => {
     log.error(error)

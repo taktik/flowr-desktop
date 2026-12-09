@@ -1,25 +1,24 @@
-import { writeFileSync, ensureFileSync, readFileSync, readFile, writeFile, existsSync } from 'fs-extra'
-import { join } from 'path'
+import { ensureDirSync, existsSync } from 'fs-extra'
+import { dirname, join } from 'path'
 import * as deepExtend from 'deep-extend'
+import * as log from 'electron-log'
 import { DEFAULT_FRONTEND_STORE } from '..'
 import { IFlowrStore } from './interfaces/flowrStore'
+import { readJsonObjectSync, writeFileAtomicSync, writeFileWithBackupSync } from '../../common/jsonFile'
 
-export async function initConfigData(configPath: string, previousData: IFlowrStore | null): Promise<void> {
-  let storedData: IFlowrStore | null
-
-  try {
-    const storedDataString = await readFile(configPath, 'utf8')
-    storedData = JSON.parse(storedDataString) as IFlowrStore
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-      storedData = previousData
-    }
+export function initConfigData(configPath: string, previousData: IFlowrStore | null): void {
+  const storedData = existsSync(configPath)
+    ? readJsonObjectSync<IFlowrStore>(configPath, log)
+    : previousData
+  if (storedData === undefined) {
+    log.error(`Config ${configPath} is unreadable and has no readable backup, it is reset to its default values`)
   }
   try {
     const updatedData = deepExtend({}, DEFAULT_FRONTEND_STORE, storedData)
-    await writeFile(configPath, JSON.stringify(updatedData), { encoding: 'utf8' })
+    ensureDirSync(dirname(configPath))
+    writeFileAtomicSync(configPath, JSON.stringify(updatedData))
   } catch (e) {
-    console.error('Failed to initialize store', e)
+    log.error('Failed to initialize store', e)
   }
 }
 
@@ -52,11 +51,12 @@ export interface Store<T extends Record<string, any>> {
 class StoreImpl<T> implements Store<T> {
   path: string
   data: T
+  private lastPersistedContent: string | undefined
 
   constructor(storeDir: string, public opts: StoreOptions<T>) {
     this.path = join(storeDir, opts.configName)
     this.data = parseDataFile(this.path, opts)
-    ensureFileSync(this.path)
+    ensureDirSync(storeDir)
     this.persist()
   }
 
@@ -86,25 +86,18 @@ class StoreImpl<T> implements Store<T> {
     // We're not writing a server so there's not nearly the same IO demand on the process
     // Also if we used an async API and our app was quit before the asynchronous write had a chance to complete,
     // we might lose that data.
+    const content = JSON.stringify(this.data, null, 2)
     try {
-      writeFileSync(this.path, JSON.stringify(this.data, null, 2))
+      writeFileWithBackupSync(this.path, content, this.lastPersistedContent, log)
+      this.lastPersistedContent = content
     } catch (e) {
-      console.error('Error persisting store', e)
+      log.error('Error persisting store', e)
     }
   }
 }
 
 function parseDataFile<T>(filePath: string, { defaults, resolver }: StoreInitilizer<T>): T {
-  // We'll try/catch it in case the file doesn't exist yet, which will be the case on the first application run.
-  // `fs.readFileSync` will return a JSON string which we then parse into a Javascript object
-  let data: T
-  try {
-    data = JSON.parse(readFileSync(filePath) as any) as T
-  } catch (error) {
-    // if there was some kind of error, return the passed in defaults instead.
-    data = defaults
-  }
-
+  const data = readJsonObjectSync<T>(filePath, log) ?? defaults
   return resolver?.(data) ?? data
 }
 
