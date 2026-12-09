@@ -4,7 +4,7 @@ import * as deepExtend from 'deep-extend'
 import * as log from 'electron-log'
 import { DEFAULT_FRONTEND_STORE } from '..'
 import { IFlowrStore } from './interfaces/flowrStore'
-import { readJsonObjectSync, writeFileAtomicSync } from '../../common/jsonFile'
+import { readJsonObjectSync, writeFileAtomicSync, writeFileWithBackupSync } from '../../common/jsonFile'
 
 export function initConfigData(configPath: string, previousData: IFlowrStore | null): void {
   const storedData = existsSync(configPath)
@@ -51,6 +51,7 @@ export interface Store<T extends Record<string, any>> {
 class StoreImpl<T> implements Store<T> {
   path: string
   data: T
+  private lastPersistedContent: string | undefined
 
   constructor(storeDir: string, public opts: StoreOptions<T>) {
     this.path = join(storeDir, opts.configName)
@@ -85,8 +86,10 @@ class StoreImpl<T> implements Store<T> {
     // We're not writing a server so there's not nearly the same IO demand on the process
     // Also if we used an async API and our app was quit before the asynchronous write had a chance to complete,
     // we might lose that data.
+    const content = JSON.stringify(this.data, null, 2)
     try {
-      writeFileAtomicSync(this.path, JSON.stringify(this.data, null, 2))
+      writeFileWithBackupSync(this.path, content, this.lastPersistedContent, log)
+      this.lastPersistedContent = content
     } catch (e) {
       log.error('Error persisting store', e)
     }

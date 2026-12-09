@@ -6,8 +6,8 @@ export interface JsonFileLogger {
   error(...args: unknown[]): void
 }
 
-const RENAME_ATTEMPTS = 5
-const RENAME_RETRY_DELAY_MS = 50
+const TRANSIENT_ERROR_ATTEMPTS = 5
+const TRANSIENT_ERROR_RETRY_DELAY_MS = 50
 
 export function backupPathOf(filePath: string): string {
   return `${filePath}.bak`
@@ -25,19 +25,18 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-// Windows refuses the rename with EPERM or EBUSY while an antivirus or the indexer holds the target open.
-function renameWithRetrySync(from: string, to: string): void {
+// Windows refuses a read or a rename with EPERM, EBUSY or EACCES while an antivirus or the indexer holds the file open.
+function retryTransientErrorsSync<R>(operation: () => R): R {
   for (let attempt = 1; ; attempt++) {
     try {
-      renameSync(from, to)
-      return
+      return operation()
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       const isTransient = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
-      if (!isTransient || attempt >= RENAME_ATTEMPTS) {
+      if (!isTransient || attempt >= TRANSIENT_ERROR_ATTEMPTS) {
         throw error
       }
-      sleepSync(RENAME_RETRY_DELAY_MS * attempt)
+      sleepSync(TRANSIENT_ERROR_RETRY_DELAY_MS * attempt)
     }
   }
 }
@@ -72,8 +71,24 @@ export function writeFileAtomicSync(filePath: string, content: string): void {
   } finally {
     closeSync(fd)
   }
-  renameWithRetrySync(tempPath, filePath)
+  retryTransientErrorsSync(() => renameSync(tempPath, filePath))
   fsyncDirectorySync(dirname(filePath))
+}
+
+/**
+ * Write a file atomically, first keeping `previousContent`, the version it replaces, as its `.bak` copy.
+ * Pass undefined when no readable previous version is known.
+ */
+export function writeFileWithBackupSync(
+  filePath: string,
+  content: string,
+  previousContent: string | undefined,
+  logger: JsonFileLogger,
+): void {
+  if (previousContent !== undefined && previousContent !== content) {
+    refreshBackupSync(filePath, previousContent, logger)
+  }
+  writeFileAtomicSync(filePath, content)
 }
 
 export function describeFile(filePath: string): string {
@@ -120,13 +135,13 @@ function keepCorruptCopySync(filePath: string, logger: JsonFileLogger): void {
 
 /**
  * Read a JSON object file. When it exists but cannot be read, keep a `.corrupt` copy of it for diagnosis
- * and fall back to its `.bak` copy, which every successful read refreshes.
+ * and fall back to its `.bak` copy, which every successful read and every `writeFileWithBackupSync` refreshes.
  * Returns undefined when the file is missing, or unreadable without a readable backup.
  */
 export function readJsonObjectSync<T>(filePath: string, logger: JsonFileLogger): T | undefined {
   let content: string
   try {
-    content = readFileSync(filePath, 'utf8')
+    content = retryTransientErrorsSync(() => readFileSync(filePath, 'utf8'))
   } catch (error) {
     if (isMissingFileError(error)) {
       return undefined
