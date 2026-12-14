@@ -27,7 +27,10 @@ module.exports = async function() {
   return {
     ...common,
     artifactName: '${productName}-${version}-${os}-${arch}-widevine.${ext}',
-    afterPack: signIf('darwin'),
+    afterPack: async (context) => {
+      await common.afterPack(context)
+      await signIf('darwin')(context)
+    },
     afterSign: signIf('win32'),
     electronVersion: ELECTRON_VERSION,
     electronDownload: {

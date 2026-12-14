@@ -1,4 +1,6 @@
-/* globals module */
+/* globals module require */
+
+const placeFfmpegForTarget = require('./script/ffmpeg-for-target')
 
 module.exports = {
   appId: 'org.taktik.flowr.pcClient',
@@ -11,6 +13,10 @@ module.exports = {
   },
 
   asar: false,
+  // node-window-manager and extract-file-icon are N-API addons, built once by npm install;
+  // electron-builder can't rebuild them for another platform, and Linux never loads them.
+  npmRebuild: false,
+  afterPack: placeFfmpegForTarget,
   directories: {
     output: 'dist',
     buildResources: 'static/app-icons'
