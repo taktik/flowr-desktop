@@ -63,12 +63,14 @@ export class ApplicationManager {
 
   }
 
-  private async registerApp(name: string): Promise<void> {
+  private registerApp(name: string): void {
     try {
 
       this.logger.info('Registering app', name)
 
-      const { create, packageJSON, canOpen } = (await import(`../applications/${name}/index.ts`)) as ApplicationInitializer
+      // A require, not import(): TypeScript 5 compiles import() of a template path into a require webpack can't bundle.
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { create, packageJSON, canOpen } = require(`../applications/${name}/index.ts`) as ApplicationInitializer
       const preload = buildApplicationPreloadPath(name)
       const index = getApplicationIndexUrl(name)
       const store = storeManager.createStore<Record<string, any>>(name, { defaults: {} })
@@ -177,7 +179,7 @@ export class ApplicationManager {
           const appFolder = await this.findApp(applicationName)
 
           if (appFolder) {
-            await this.registerApp(appFolder)
+            this.registerApp(appFolder)
             processConfig(applicationName, applicationConfig)
           } else {
             const reason = `Cannot open application ${applicationName}, it is not available.`

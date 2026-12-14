@@ -125,35 +125,33 @@ The builds may automatically be published on github. For this you need to setup 
 $ npm run compile-win32 -- --publish always # note the additional "--" to pass the flag to the actual command
 ```
 
+Each package gets the ffmpeg binary for its own platform and architecture: ffmpeg-static installs only the build machine's, so `script/ffmpeg-for-target.js` downloads the right one into each package after packing.
+
+The native add-ons (node-window-manager, extract-file-icon) are compiled by `npm install` for the machine that runs it, and can't be compiled for another platform. So build the Windows packages on Windows, and the macOS packages on a Mac of the same architecture. `script/check-native-addons.js` fails a Windows or macOS package whose add-ons were built for another platform. Linux packages can be built anywhere: those add-ons are never loaded on Linux.
+
 ### Build for Mac
-Attention: use ffmpeg-static 5.2.0
 ```
 nvm use && rm -rf node_modules && npm run setup && npm run build && npm run cm
 ```
 ### Build for Mac with Widevine support
-Attention: use ffmpeg-static 5.2.0
 ```
 nvm use && rm -rf node_modules && npm run setup-widevine && npm run build && npm run cwm
 ```
 
 ### Build for Linux
-Attention: use ffmpeg-static 3.0.0
 ```
 nvm use && rm -rf node_modules && npm run setup && npm run build && npm run cl
 ```
 ### Build for Linux with Widevine support
-Attention: use ffmpeg-static 3.0.0
 ```
 nvm use && rm -rf node_modules && npm run setup-widevine && npm run build && npm run cwl
 ```
 
 ### Build for Windows (On Windows)
-Attention: use ffmpeg-static 3.0.0
 ```
 nvm use 22.23.0 ; rd .\node_modules -Recurse -Force ; npm run setup ; npm run build ; npm run cw
 ```
 ### Build for Windows with Widevine support (On Windows)
-Attention: use ffmpeg-static 3.0.0
 ```
 nvm use 22.23.0 ; rd .\node_modules -Recurse -Force ; npm run setup-widevine ; npm run build ; npm run cww
 ```

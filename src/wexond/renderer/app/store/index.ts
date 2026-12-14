@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { observable } from 'mobx'
+import { configure, observable, makeObservable } from 'mobx'
 
 import { TabsStore } from './tabs'
 import { TabGroupsStore } from './tab-groups'
@@ -17,6 +17,9 @@ import { getPath } from '~/shared/utils/paths/renderer'
 import { Settings } from '../models/settings'
 import { DownloadsStore } from './downloads'
 import { lightTheme, darkTheme } from '~/renderer/constants/themes'
+// mobx 6 warns on every state change made outside an action; the IPC handlers here change state directly, as mobx 5 allowed.
+configure({ enforceActions: 'never' })
+
 export interface StoreOptions {
   maxTab: number
 }
@@ -72,6 +75,7 @@ export class Store {
   }
 
   constructor(options: StoreOptions) {
+    makeObservable(this)
     this.tabs = new TabsStore(options.maxTab)
     ipcRenderer.on(
       'update-navigation-state',

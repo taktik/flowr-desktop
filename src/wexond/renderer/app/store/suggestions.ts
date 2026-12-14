@@ -1,4 +1,4 @@
-import { observable } from 'mobx';
+import { observable, makeObservable } from 'mobx';
 import { getHistorySuggestions, getSearchSuggestions } from '../utils';
 import store from '.';
 import { icons } from '../constants';
@@ -8,6 +8,10 @@ import { Suggestion } from '../models';
 let searchSuggestions: Suggestion[] = [];
 
 export class SuggestionsStore {
+  constructor() {
+    makeObservable(this);
+  }
+
   @observable
   public list: Suggestion[] = [];
 

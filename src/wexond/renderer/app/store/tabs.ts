@@ -1,4 +1,4 @@
-import { observable, action } from 'mobx'
+import { observable, action, makeObservable } from 'mobx'
 import * as React from 'react'
 import { TweenLite } from 'gsap'
 
@@ -16,12 +16,12 @@ import HorizontalScrollbar from '~/renderer/app/components/HorizontalScrollbar'
 import store from '.'
 import { ipcRenderer } from 'electron'
 import { backToFlowr, getColorBrightness } from '../utils'
-import Vibrant = require('node-vibrant/lib/index')
+import { Vibrant } from 'node-vibrant/browser'
 
 interface AddTabMessage {
   id: number
   title: string
-  icon?: Buffer
+  icon?: Uint8Array<ArrayBuffer>
   active?: boolean
 }
 
@@ -32,8 +32,9 @@ export class TabsStore {
   @observable
   public scrollbarVisible = false
 
+  // makeObservable skips a field the instance doesn't have yet, so it needs a starting value.
   @observable
-  public hoveredTabId: number
+  public hoveredTabId: number = undefined
 
   @observable
   public list: Tab[] = []
@@ -60,6 +61,7 @@ export class TabsStore {
   }
 
   constructor(public readonly maxTab: number) {
+    makeObservable(this)
     window.addEventListener('mouseup', this.onMouseUp)
     window.addEventListener('mousemove', this.onMouseMove)
     window.addEventListener('resize', this.onResize)
@@ -151,7 +153,7 @@ export class TabsStore {
         try {
           tab.favicon = URL.createObjectURL(new Blob([options.icon]))
 
-          const palette = await Vibrant.from(options.icon).getPalette()
+          const palette = await Vibrant.from(tab.favicon).getPalette()
           if (getColorBrightness(palette.Vibrant.hex) < 170) {
             tab.background = palette.Vibrant.hex
           }
@@ -405,8 +407,8 @@ export class TabsStore {
     animation: boolean,
   ): void {
     if (obj) {
-      const props: Record<string, unknown> = {
-        ease: animation ? TAB_ANIMATION_EASING : null,
+      const props: gsap.TweenVars = {
+        ease: animation ? TAB_ANIMATION_EASING : undefined,
         [property]: value,
       }
       TweenLite.to(obj, animation ? TAB_ANIMATION_DURATION : 0, props)

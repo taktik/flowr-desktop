@@ -1,7 +1,7 @@
-import { observable, computed, action } from 'mobx'
+import { observable, computed, action, makeObservable } from 'mobx'
 import * as React from 'react'
 import { ipcRenderer, IpcRendererEvent } from 'electron'
-import Vibrant = require('node-vibrant/lib/index')
+import { Vibrant } from 'node-vibrant/browser'
 import store from '~/renderer/app/store'
 import {
   TABS_PADDING,
@@ -39,8 +39,9 @@ export class Tab {
   @observable
   public favicon = ''
 
+  // makeObservable skips a field the instance doesn't have yet, so it needs a starting value.
   @observable
-  public tabGroupId: number
+  public tabGroupId: number = undefined
 
   @observable
   public width = 0
@@ -137,6 +138,7 @@ export class Tab {
     tabGroupId: number,
     isWindow: boolean,
   ) {
+    makeObservable(this)
     this.isWindow = isWindow
     this.tabGroupId = tabGroupId
 
@@ -203,11 +205,10 @@ export class Tab {
           this.favicon = favicon
 
           const fav = await store.favicons.addFavicon(favicon)
-          const buf = Buffer.from(fav.split('base64,')[1], 'base64')
 
           if (!this.hasThemeColor) {
             try {
-              const palette = await Vibrant.from(buf).getPalette()
+              const palette = await Vibrant.from(fav).getPalette()
 
               if (!palette.Vibrant) return
 

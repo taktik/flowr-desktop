@@ -1,5 +1,6 @@
 import * as React from 'react'
-import * as ReactDOM from 'react-dom'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 
 import App from './components/App'
 import { fonts } from '../constants'
@@ -36,4 +37,6 @@ const param = new URLSearchParams(location.search)
 const disableTabs = param.has('disableTabs')
 const enableVirtualKeyboard = param.has('enableVirtualKeyboard')
 store.tabGroups.addGroup()
-ReactDOM.render(<App disableTabs={disableTabs} enableVirtualKeyboard={enableVirtualKeyboard}/>, document.getElementById('app'))
+const root = createRoot(document.getElementById('app'))
+// Synchronous first render, as ReactDOM.render was: IPC handlers that arrive next use the overlay's input ref.
+flushSync(() => root.render(<App disableTabs={disableTabs} enableVirtualKeyboard={enableVirtualKeyboard}/>))

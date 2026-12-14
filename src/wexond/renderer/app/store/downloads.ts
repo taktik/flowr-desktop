@@ -1,4 +1,4 @@
-import { observable } from 'mobx';
+import { observable, makeObservable } from 'mobx';
 import { DownloadItem } from '../models/download-item';
 import { ipcRenderer } from 'electron';
 
@@ -7,6 +7,7 @@ export class DownloadsStore {
   public list: DownloadItem[] = [];
 
   constructor() {
+    makeObservable(this);
     ipcRenderer.on('download-started', (e: any, item: DownloadItem) => {
       this.list.push(item);
     });

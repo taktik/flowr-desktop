@@ -1,4 +1,4 @@
-import { observable, computed } from 'mobx';
+import { observable, computed, makeObservable } from 'mobx';
 import * as React from 'react';
 import { ipcRenderer } from 'electron';
 import store from '.';
@@ -58,6 +58,7 @@ export class OverlayStore {
   }
 
   constructor() {
+    makeObservable(this);
     window.addEventListener('keydown', this.onWindowKeyDown);
   }
 
