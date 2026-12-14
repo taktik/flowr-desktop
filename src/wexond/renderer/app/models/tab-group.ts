@@ -1,6 +1,7 @@
 import { observable, computed, action } from 'mobx';
 
 import store from '~/renderer/app/store';
+import type { Tab } from './tab';
 import { colors } from '~/renderer/constants';
 
 let id = 0;
@@ -10,7 +11,7 @@ export class TabGroup {
   public id: number = id++;
 
   @observable
-  public name: string = 'New group';
+  public name = 'New group';
 
   @observable
   public selectedTabId: number;
@@ -22,7 +23,7 @@ export class TabGroup {
   public editMode = false;
 
   @observable
-  public maxSize: number = 4;
+  public maxSize = 4;
 
   constructor() {
     const { palette } = store.tabGroups;
@@ -30,16 +31,16 @@ export class TabGroup {
   }
 
   @computed
-  public get isSelected() {
+  public get isSelected(): boolean {
     return store.tabGroups.currentGroupId === this.id;
   }
 
-  public get tabs() {
+  public get tabs(): Tab[] {
     return store.tabs.list.filter(x => x.tabGroupId === this.id);
   }
 
   @action
-  public select() {
+  public select(): void {
     store.tabGroups.currentGroupId = this.id;
 
     setTimeout(() => {

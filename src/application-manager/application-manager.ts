@@ -90,7 +90,7 @@ export class ApplicationManager {
         store.reset({})
       }
 
-      if (!packageJSON || !packageJSON.title) {
+      if (!packageJSON?.title) {
         throw Error('Invalid app: no title defined in app\'s package')
       }
 
@@ -163,7 +163,7 @@ export class ApplicationManager {
 
     const processConfig = (applicationName: string, config: ApplicationInitConfig) => {
       this.applications[applicationName].capabilities = config.capabilities || {}
-      this.applications[applicationName].config = { ...this.applications[applicationName].config, ...config.config } || {}
+      this.applications[applicationName].config = { ...this.applications[applicationName].config, ...config.config }
       initialized.push(config.application)
     }
 

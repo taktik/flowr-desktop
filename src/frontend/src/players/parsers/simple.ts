@@ -4,7 +4,7 @@ import FfmpegParser from './abstract'
 
 class SimpleParser extends FfmpegParser {
   protected log = getLogger('simple parser')
-  private sendInterval: NodeJS.Timer | undefined
+  private sendInterval: NodeJS.Timeout | undefined
   private sendIntervalValue: number
 
   constructor(config: IStreamerConfig) {
