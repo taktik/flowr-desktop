@@ -35,7 +35,7 @@ module.exports = async function() {
     electronVersion: ELECTRON_VERSION,
     electronDownload: {
       version: `${ELECTRON_VERSION}+wvcus`,
-      mirror: 'https://github.com/castlabs/electron-releases/releases/download/v'
+      mirror: 'https://github.com/castlabs/electron-releases/releases/download/'
     }
   }
 }
