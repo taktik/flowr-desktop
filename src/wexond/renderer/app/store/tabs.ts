@@ -402,7 +402,7 @@ export class TabsStore {
 
   public animateProperty(
     property: string,
-    obj: object,
+    obj: HTMLDivElement,
     value: number,
     animation: boolean,
   ): void {
