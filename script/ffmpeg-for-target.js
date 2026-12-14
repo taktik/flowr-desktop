@@ -3,7 +3,7 @@
 const { execFileSync } = require('child_process')
 const { rmSync } = require('fs')
 const { join } = require('path')
-const { Arch } = require('builder-util')
+const { Arch } = require('electron-builder')
 
 // ffmpeg-static names 32-bit ARM `arm`, where electron-builder says `armv7l`.
 const FFMPEG_ARCH = { armv7l: 'arm' }

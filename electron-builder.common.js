@@ -1,6 +1,7 @@
 /* globals module require */
 
 const placeFfmpegForTarget = require('./script/ffmpeg-for-target')
+const checkNativeAddons = require('./script/check-native-addons')
 
 module.exports = {
   appId: 'org.taktik.flowr.pcClient',
@@ -13,10 +14,13 @@ module.exports = {
   },
 
   asar: false,
-  // node-window-manager and extract-file-icon are N-API addons, built once by npm install;
-  // electron-builder can't rebuild them for another platform, and Linux never loads them.
+  // npm install compiles the native add-ons for the machine it runs on, and electron-builder
+  // can't recompile them for another platform: checkNativeAddons fails a package that got the wrong ones.
   npmRebuild: false,
-  afterPack: placeFfmpegForTarget,
+  afterPack: (context) => {
+    placeFfmpegForTarget(context)
+    checkNativeAddons(context)
+  },
   directories: {
     output: 'dist',
     buildResources: 'static/app-icons'

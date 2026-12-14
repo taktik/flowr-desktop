@@ -127,6 +127,8 @@ $ npm run compile-win32 -- --publish always # note the additional "--" to pass t
 
 Each package gets the ffmpeg binary for its own platform and architecture: ffmpeg-static installs only the build machine's, so `script/ffmpeg-for-target.js` downloads the right one into each package after packing.
 
+The native add-ons (node-window-manager, extract-file-icon) are compiled by `npm install` for the machine that runs it, and can't be compiled for another platform. So build the Windows packages on Windows, and the macOS packages on a Mac of the same architecture. `script/check-native-addons.js` fails a Windows or macOS package whose add-ons were built for another platform. Linux packages can be built anywhere: those add-ons are never loaded on Linux.
+
 ### Build for Mac
 ```
 nvm use && rm -rf node_modules && npm run setup && npm run build && npm run cm

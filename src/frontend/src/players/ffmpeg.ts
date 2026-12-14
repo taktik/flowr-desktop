@@ -39,7 +39,7 @@ const ffmpegPath = require('ffmpeg-static') as typeof ffmpegStaticPath
 if (ffmpegPath) {
   Ffmpeg.setFfmpegPath(resolve(app.getAppPath(), ffmpegPath))
 } else {
-  log.error(`ffmpeg-static has no ffmpeg binary for ${process.platform}-${process.arch}: the ffmpeg players can't start`)
+  log.warn(`ffmpeg-static has no ffmpeg binary for ${process.platform}-${process.arch}: the ffmpeg players use FFMPEG_PATH or the system's ffmpeg`)
 }
 
 /**

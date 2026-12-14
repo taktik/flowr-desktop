@@ -1,7 +1,6 @@
 import { ipcRenderer } from 'electron'
 import * as react from 'react'
 import * as reactDom from 'react-dom'
-import * as reactDomClient from 'react-dom/client'
 import * as typescriptStateMachine from 'typescript-state-machine'
 import * as reactFontawesome from '@fortawesome/react-fontawesome'
 import * as fontawesomeSvgCore from '@fortawesome/fontawesome-svg-core'
@@ -20,7 +19,6 @@ const production = process.env.NODE_ENV !== 'dev' && process.env.NODE_ENV !== 'd
 const nodeRequire: Record<string, unknown> = {
   'react': react,
   'react-dom': reactDom,
-  'react-dom/client': reactDomClient,
   'typescript-state-machine': typescriptStateMachine,
   '@fortawesome/react-fontawesome': reactFontawesome,
   '@fortawesome/fontawesome-svg-core': fontawesomeSvgCore,
