@@ -39,8 +39,9 @@ export class Tab {
   @observable
   public favicon = ''
 
+  // makeObservable skips a field the instance doesn't have yet, so it needs a starting value.
   @observable
-  public tabGroupId: number
+  public tabGroupId: number = undefined
 
   @observable
   public width = 0

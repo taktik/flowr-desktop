@@ -13,8 +13,9 @@ export class TabGroup {
   @observable
   public name = 'New group';
 
+  // makeObservable skips a field the instance doesn't have yet, so it needs a starting value.
   @observable
-  public selectedTabId: number;
+  public selectedTabId: number = undefined
 
   @observable
   public color: string = colors.lightBlue['500'];

@@ -32,8 +32,9 @@ export class TabsStore {
   @observable
   public scrollbarVisible = false
 
+  // makeObservable skips a field the instance doesn't have yet, so it needs a starting value.
   @observable
-  public hoveredTabId: number
+  public hoveredTabId: number = undefined
 
   @observable
   public list: Tab[] = []
