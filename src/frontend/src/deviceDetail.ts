@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs-extra'
+import { copyFileSync, existsSync, readFileSync } from 'fs-extra'
 import * as log from 'electron-log'
 import cryptoRandomString = require('crypto-random-string')
 import { networkEverywhere } from 'network-everywhere'
@@ -9,6 +9,15 @@ export type DeviceDetail = { uuid: string }
 function isDeviceDetail(value: object): value is DeviceDetail {
   const uuid: unknown = Reflect.get(value, 'uuid')
   return typeof uuid === 'string' && uuid.length > 0
+}
+
+function parseDeviceDetail(content: string): DeviceDetail | undefined {
+  try {
+    const parsed: unknown = JSON.parse(content)
+    return typeof parsed === 'object' && parsed !== null && isDeviceDetail(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export class DeviceDetailHelper {
@@ -41,10 +50,15 @@ export class DeviceDetailHelper {
     return deviceDetail
   }
 
-  // readJsonObjectSync has already kept the corrupt content as a .corrupt copy.
   private async replaceCorruptDeviceDetail(): Promise<DeviceDetail> {
-    // A file that still can't be read is locked, not corrupt: it may hold a valid uuid, so it is left alone.
-    readFileSync(this.deviceDetailPath)
+    // Throws while the file is still locked, so the next call tries again rather than replacing a valid uuid.
+    const content = readFileSync(this.deviceDetailPath, 'utf8')
+    // The lock may have lifted since readJsonObjectSync gave up.
+    const unlockedDeviceDetail = parseDeviceDetail(content)
+    if (unlockedDeviceDetail) {
+      return unlockedDeviceDetail
+    }
+    copyFileSync(this.deviceDetailPath, `${this.deviceDetailPath}.corrupt`)
     log.error(`Device detail file ${this.deviceDetailPath} is corrupt and has no readable backup, a new device uuid is created`)
     await this.createDeviceDetailFile()
     const deviceDetail = readJsonObjectSync(this.deviceDetailPath, log, isDeviceDetail)
