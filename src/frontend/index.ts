@@ -51,8 +51,11 @@ const DEVICE_DETAIL_PATH = join(FlowrDataDir, 'device.json')
 const devicesDetailsHelper = new DeviceDetailHelper(DEVICE_DETAIL_PATH)
 const RELOAD_TIMEOUT = 60000 // 1min
 
+type FlowrStatus = 'connecting' | 'unreachable'
+
 let isLaunchedUrlCorrect = true
 let lastError = ''
+let flowrStatus: FlowrStatus = 'connecting'
 
 export function buildBrowserWindowConfig(flowrStore: Store<IFlowrStore>, options: BrowserWindowConstructorOptions): BrowserWindowConstructorOptions {
   return extend(options, defaultBrowserWindowOptions(flowrStore))
@@ -116,10 +119,15 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
     done: closeConfigPageCallback,
   }))
 
-  const loadRedirectPage = loadOtherPage('redirect', () => {
+  const loadStatusPage = loadOtherPage('FlowR status', () => {
     const url = buildFileUrl('redirect.html')
     return mainWindow.loadURL(url)
   })
+
+  function showFlowrStatus(status: FlowrStatus): Promise<void> {
+    flowrStatus = status
+    return loadStatusPage()
+  }
 
   async function loadFlowr(): Promise<void> {
     const storedUrl = flowrStore.get('extUrl')
@@ -137,6 +145,8 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
       }
 
       try {
+        // The window keeps showing this page until FlowR's page commits, which takes long when FlowR doesn't answer
+        await showFlowrStatus('connecting')
         await mainWindow.loadURL(url.href)
       } catch (untypedError) {
         const e = untypedError as NodeJS.ErrnoException
@@ -147,7 +157,7 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
         }
         log.warn('Error loading flowr window', e)
         lastError = e.message
-        await loadRedirectPage()
+        await showFlowrStatus('unreachable')
         reloadTimer = new Timer(() => void loadFlowr(), RELOAD_TIMEOUT)
       }
     } catch (e) {
@@ -210,7 +220,9 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
       return flowrStore.get('audioDevices')
     },
     getErrorLoadingFlowr: () => ({
-      remainingTime: reloadTimer?.remainingTime,
+      status: flowrStatus,
+      // The status page asks while it loads, before the retry timer starts
+      remainingTime: reloadTimer?.remainingTime ?? RELOAD_TIMEOUT,
       url: flowrStore.get('extUrl') || 'Flowr URL has not been configured !',
       lastError,
     }),
