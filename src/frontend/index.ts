@@ -221,7 +221,6 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
     },
     getErrorLoadingFlowr: () => ({
       status: flowrStatus,
-      // The status page asks while it loads, before the retry timer starts
       remainingTime: reloadTimer?.remainingTime ?? RELOAD_TIMEOUT,
       url: flowrStore.get('extUrl') || 'Flowr URL has not been configured !',
       lastError,
