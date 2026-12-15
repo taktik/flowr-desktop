@@ -78,7 +78,6 @@ async function main() {
   */
   log.transports.file.level = 'verbose'
   log.transports.file.file = resolve(app.getPath('userData'), 'log.log')
-  log.transports.file.maxSize = 10 * 1024 * 1024
 
   // Before any config write: a second instance must not rewrite the files the first one is using.
   if (!app.requestSingleInstanceLock()) {

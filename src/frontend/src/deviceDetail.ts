@@ -6,6 +6,11 @@ import { readJsonObjectSync, writeFileAtomicSync } from '../../common/jsonFile'
 
 export type DeviceDetail = { uuid: string }
 
+function isDeviceDetail(value: object): value is DeviceDetail {
+  const uuid: unknown = Reflect.get(value, 'uuid')
+  return typeof uuid === 'string' && uuid.length > 0
+}
+
 export class DeviceDetailHelper {
   private deviceDetail: DeviceDetail | undefined
 
@@ -30,7 +35,7 @@ export class DeviceDetailHelper {
     if (!existsSync(this.deviceDetailPath)) {
       await this.createDeviceDetailFile()
     }
-    const deviceDetail = readJsonObjectSync<DeviceDetail>(this.deviceDetailPath, log)
+    const deviceDetail = readJsonObjectSync(this.deviceDetailPath, log, isDeviceDetail)
     if (!deviceDetail) {
       throw new Error(`Device detail file ${this.deviceDetailPath} is unreadable and has no readable backup`)
     }

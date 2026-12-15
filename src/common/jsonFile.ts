@@ -1,7 +1,7 @@
 import { closeSync, copyFileSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname } from 'path'
 
-export interface JsonFileLogger {
+interface JsonFileLogger {
   warn(...args: unknown[]): void
   error(...args: unknown[]): void
 }
@@ -9,11 +9,11 @@ export interface JsonFileLogger {
 const TRANSIENT_ERROR_ATTEMPTS = 5
 const TRANSIENT_ERROR_RETRY_DELAY_MS = 50
 
-export function backupPathOf(filePath: string): string {
+function backupPathOf(filePath: string): string {
   return `${filePath}.bak`
 }
 
-export function corruptCopyPathOf(filePath: string): string {
+function corruptCopyPathOf(filePath: string): string {
   return `${filePath}.corrupt`
 }
 
@@ -25,7 +25,7 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-// Windows refuses a read or a rename with EPERM, EBUSY or EACCES while an antivirus or the indexer holds the file open.
+// Windows refuses an open, a read, a copy or a rename with EPERM, EBUSY or EACCES while an antivirus or the indexer holds the file open.
 function retryTransientErrorsSync<R>(operation: () => R): R {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -64,7 +64,7 @@ function fsyncDirectorySync(directory: string): void {
  */
 export function writeFileAtomicSync(filePath: string, content: string): void {
   const tempPath = `${filePath}.tmp`
-  const fd = openSync(tempPath, 'w')
+  const fd = retryTransientErrorsSync(() => openSync(tempPath, 'w'))
   try {
     writeFileSync(fd, content, 'utf8')
     fsyncSync(fd)
@@ -91,7 +91,7 @@ export function writeFileWithBackupSync(
   writeFileAtomicSync(filePath, content)
 }
 
-export function describeFile(filePath: string): string {
+function describeFile(filePath: string): string {
   try {
     const content = readFileSync(filePath)
     const isAllZeroes = content.length > 0 && content.every(byte => byte === 0)
@@ -101,33 +101,52 @@ export function describeFile(filePath: string): string {
   }
 }
 
-function parseJsonObject<T>(content: string): T {
-  const parsed = JSON.parse(content) as T
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`expected a JSON object, got ${Array.isArray(parsed) ? 'an array' : String(parsed)}`)
-  }
-  return parsed
+type JsonObjectGuard<T> = (value: object) => value is T & object
+
+function isPlainObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readBackupSync<T>(filePath: string, logger: JsonFileLogger): T | undefined {
+function parseJsonObject<T>(content: string, isExpectedShape: JsonObjectGuard<T> | undefined): T {
+  const parsed: unknown = JSON.parse(content)
+  if (!isPlainObject(parsed)) {
+    throw new Error(`expected a JSON object, got ${content.slice(0, 200)}`)
+  }
+  if (isExpectedShape && !isExpectedShape(parsed)) {
+    throw new Error(`unexpected content ${content.slice(0, 200)}`)
+  }
+  return parsed as T
+}
+
+function readBackupSync<T>(
+  filePath: string,
+  logger: JsonFileLogger,
+  isExpectedShape: JsonObjectGuard<T> | undefined,
+): T | undefined {
   const backupPath = backupPathOf(filePath)
+  let backupContent: string
+  let data: T
   try {
-    const backupContent = readFileSync(backupPath, 'utf8')
-    const data = parseJsonObject<T>(backupContent)
-    writeFileAtomicSync(filePath, backupContent)
-    logger.warn(`Restored ${filePath} from its last readable copy ${backupPath}`)
-    return data
+    backupContent = retryTransientErrorsSync(() => readFileSync(backupPath, 'utf8'))
+    data = parseJsonObject<T>(backupContent, isExpectedShape)
   } catch (error) {
     if (!isMissingFileError(error)) {
       logger.error(`Could not read backup ${backupPath} either. ${describeFile(backupPath)}`, error)
     }
     return undefined
   }
+  try {
+    writeFileAtomicSync(filePath, backupContent)
+    logger.warn(`Restored ${filePath} from its last readable copy ${backupPath}`)
+  } catch (error) {
+    logger.error(`Read ${filePath} from its last readable copy ${backupPath} but could not write it back`, error)
+  }
+  return data
 }
 
 function keepCorruptCopySync(filePath: string, logger: JsonFileLogger): void {
   try {
-    copyFileSync(filePath, corruptCopyPathOf(filePath))
+    retryTransientErrorsSync(() => copyFileSync(filePath, corruptCopyPathOf(filePath)))
   } catch (error) {
     logger.error(`Could not keep a copy of unreadable ${filePath}`, error)
   }
@@ -136,9 +155,14 @@ function keepCorruptCopySync(filePath: string, logger: JsonFileLogger): void {
 /**
  * Read a JSON object file. When it exists but cannot be read, keep a `.corrupt` copy of it for diagnosis
  * and fall back to its `.bak` copy, which every successful read and every `writeFileWithBackupSync` refreshes.
+ * A file that `isExpectedShape` rejects counts as unreadable.
  * Returns undefined when the file is missing, or unreadable without a readable backup.
  */
-export function readJsonObjectSync<T>(filePath: string, logger: JsonFileLogger): T | undefined {
+export function readJsonObjectSync<T>(
+  filePath: string,
+  logger: JsonFileLogger,
+  isExpectedShape?: JsonObjectGuard<T>,
+): T | undefined {
   let content: string
   try {
     content = retryTransientErrorsSync(() => readFileSync(filePath, 'utf8'))
@@ -147,17 +171,17 @@ export function readJsonObjectSync<T>(filePath: string, logger: JsonFileLogger):
       return undefined
     }
     logger.error(`Could not read ${filePath}. ${describeFile(filePath)}`, error)
-    return readBackupSync<T>(filePath, logger)
+    return readBackupSync<T>(filePath, logger, isExpectedShape)
   }
 
   try {
-    const data = parseJsonObject<T>(content)
+    const data = parseJsonObject<T>(content, isExpectedShape)
     refreshBackupSync(filePath, content, logger)
     return data
   } catch (error) {
     logger.error(`Could not parse ${filePath}. ${describeFile(filePath)}`, error)
     keepCorruptCopySync(filePath, logger)
-    return readBackupSync<T>(filePath, logger)
+    return readBackupSync<T>(filePath, logger, isExpectedShape)
   }
 }
 
