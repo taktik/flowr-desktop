@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { resolve, join } from 'path'
+import { resolve } from 'path'
+import { pathToFileURL } from 'url'
 import { getLogger } from '../frontend/src/logging/loggers'
 
 enum Protocols {
@@ -14,7 +15,7 @@ const buildUrl = (protocol = Protocols.NONE): (file: string) => string => {
     if (protocol === Protocols.HTTP) {
       result = process.env.ENV === 'dev'
         ? `http://localhost:${__RENDERER_SERVER_PORT__}/${file}`
-        : join('file://', app.getAppPath(), 'build', file)
+        : pathToFileURL(resolve(app.getAppPath(), 'build', file)).href
     } else {
       result = resolve(app.getAppPath(), `build/${file}`)
     }
