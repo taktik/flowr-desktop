@@ -1,4 +1,7 @@
-/* globals module */
+/* globals module require */
+
+const placeFfmpegForTarget = require('./script/ffmpeg-for-target')
+const checkNativeAddons = require('./script/check-native-addons')
 
 module.exports = {
   appId: 'org.taktik.flowr.pcClient',
@@ -11,6 +14,13 @@ module.exports = {
   },
 
   asar: false,
+  // npm install compiles the native add-ons for the machine it runs on, and electron-builder
+  // can't recompile them for another platform: checkNativeAddons fails a package that got the wrong ones.
+  npmRebuild: false,
+  afterPack: (context) => {
+    placeFfmpegForTarget(context)
+    checkNativeAddons(context)
+  },
   directories: {
     output: 'dist',
     buildResources: 'static/app-icons'

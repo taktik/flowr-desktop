@@ -1,4 +1,4 @@
-import { observable, computed, action } from 'mobx';
+import { observable, computed, action, makeObservable } from 'mobx';
 
 import { TabGroup } from '~/renderer/app/models';
 import store from '.';
@@ -16,6 +16,7 @@ export class TabGroupsStore {
   public palette: string[] = [];
 
   constructor() {
+    makeObservable(this);
     for (const key in colors) {
       const value = colors[key][500]
 

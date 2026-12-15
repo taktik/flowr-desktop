@@ -112,6 +112,7 @@ async function main() {
 
   let flowrWindow: FlowrWindow | undefined = undefined
   let browserWindow: BrowserWindow | undefined = undefined
+  let clearingUiSession: Promise<void> | undefined = undefined
 
   app.on('second-instance', () => {
     if (flowrWindow) {
@@ -131,6 +132,7 @@ async function main() {
   ): Promise<void> => {
 
     browserWindow?.close()
+    await clearingUiSession
     if (!remoteModuleInitialized) {
       initialize()
       remoteModuleInitialized = true
@@ -152,6 +154,16 @@ async function main() {
     browserWindow.webContents.focus()
 
     flowrWindow?.hide()
+
+    if (options.clearBrowsingDataAtClose) {
+      // Once the window is gone, so it is never cleared under a live one.
+      browserWindow.once('closed', () => {
+        if (browserWindow) return
+        clearingUiSession = clearBrowsingData(true).finally(() => {
+          clearingUiSession = undefined
+        })
+      })
+    }
 
     browserWindow.on('close', () => {
       if (browserWindow && flowrWindow) {
@@ -204,7 +216,7 @@ async function main() {
         const userPreferencesMerged = mergeWith({}, DEFAULT_FRONTEND_STORE, currentFlowrStore, desktopConfig.userPreferences, (a, b) => b === null || b === '' ? a : undefined)
         flowrWindow.initStore(userPreferencesMerged, desktopConfig.player)
         if (flowrWindow.store.get('clearAppDataOnStart')) {
-          await clearBrowsingData()
+          await clearBrowsingData(!browserWindow)
         }
         if (flowrWindow.store.get('enableIdCardReader')) {
           BeIDProcessHandler.init(flowrWindow.webContents)
@@ -215,7 +227,7 @@ async function main() {
     })
 
     // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    ipcMain.on('open-browser', async (event: Event, options: Omit<WexondOptions, 'enableVirtualKeyboard'>) => {
+    ipcMain.on('open-browser', async (event: IpcMainEvent, options: Omit<WexondOptions, 'enableVirtualKeyboard'>) => {
       await openBrowserWindow(flowrStore, isDebugMode(), options)
     })
 
@@ -243,8 +255,7 @@ async function main() {
   await app.whenReady()
   void onReady()
 
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  ipcMain.on('clear-application-data', clearBrowsingData)
+  ipcMain.on('clear-application-data', () => void clearBrowsingData(!browserWindow))
 
   app.on('window-all-closed', () => {
     applicationManager.destroy()
@@ -289,7 +300,7 @@ async function main() {
         return { action: 'deny' }
       })
 
-      ipcMain.on('flowrLanguageChanged', (e: Event, lang: string) => applicationManager.languageChanged(lang))
+      ipcMain.on('flowrLanguageChanged', (e: IpcMainEvent, lang: string) => applicationManager.languageChanged(lang))
     } catch (e) {
       console.error('Error in init', e)
     }

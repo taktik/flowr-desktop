@@ -28,7 +28,7 @@ const onValid: SubmitHandler<ModifiableConfig> = (updatedConfig) => {
   ipc.send('setAppConfig', updatedConfig)
 }
 const close = () => ipc.send('close')
-const validateExtUrl: Validate<string> = (value) => {
+const validateExtUrl: Validate<string, ModifiableConfig> = (value) => {
   try {
     new URL(value)
     return true

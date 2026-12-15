@@ -1,5 +1,5 @@
-import * as Datastore from 'nedb';
-import { observable, computed, action } from 'mobx';
+import { Datastore } from '../utils/datastore';
+import { observable, computed, action, makeObservable } from 'mobx';
 import { HistoryItem, HistorySection } from '../models';
 import { getPath } from '~/shared/utils/paths/renderer';
 import { countVisitedTimes, compareDates, getSectionLabel } from '../utils';
@@ -48,6 +48,7 @@ export class HistoryStore {
   }
 
   constructor() {
+    makeObservable(this);
     this.load();
   }
 

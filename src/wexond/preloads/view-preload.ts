@@ -1,5 +1,6 @@
-import { ipcRenderer, webFrame } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { setupInactivityListeners } from '../../inactivity/setupListeners'
+import { defineChromeObject } from './chrome-object'
 
 export type ExecuteScriptProps = {
   tabId: number
@@ -8,41 +9,7 @@ export type ExecuteScriptProps = {
   responseId: number
 }
 
-type DoNotUnderstandWhichWindow = {
-  chrome: {
-    webstorePrivate: { install: () => void }
-    app: {
-      isInstalled: false,
-      getIsInstalled: () => false
-      getDetails: () => void
-      installState: () => void
-    }
-  }
-}
-
-webFrame.executeJavaScript('window', false)
-  .then((w: DoNotUnderstandWhichWindow) => {
-    w.chrome = {
-      webstorePrivate: {
-        install: () => {
-          // purposefully empty (?)
-        },
-      },
-      app: {
-        isInstalled: false,
-        getIsInstalled: () => {
-          return false
-        },
-        getDetails: () => {
-          // purposefully empty (?)
-        },
-        installState: () => {
-          // purposefully empty (?)
-        },
-      },
-    }
-  })
-  .catch(console.error)
+contextBridge.executeInMainWorld({ func: defineChromeObject })
 
 const tabId = parseInt(
   process.argv.find(x => x.startsWith('--tab-id=')).split('=')[1],

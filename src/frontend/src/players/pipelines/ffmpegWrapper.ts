@@ -14,7 +14,7 @@ class FfmpegWrapper implements IPipelineTail {
   private streamer = new IpcStreamer()
   private readonly streamerConfig: IStreamerConfig
   private currentPipeline?: PlayingPipeline
-  private playTimeout?: NodeJS.Timer
+  private playTimeout?: NodeJS.Timeout
 
   set sender(sender: WebContents) {
     this.streamer.sender = sender
