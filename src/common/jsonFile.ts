@@ -6,7 +6,8 @@ interface JsonFileLogger {
   error(...args: unknown[]): void
 }
 
-const TRANSIENT_ERROR_ATTEMPTS = 5
+// 9 attempts wait 1.8 s in total: Windows Defender was seen holding a file for about 1 s at boot.
+const TRANSIENT_ERROR_ATTEMPTS = 9
 const TRANSIENT_ERROR_RETRY_DELAY_MS = 50
 
 function backupPathOf(filePath: string): string {

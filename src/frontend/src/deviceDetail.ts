@@ -1,4 +1,4 @@
-import { existsSync } from 'fs-extra'
+import { existsSync, readFileSync } from 'fs-extra'
 import * as log from 'electron-log'
 import cryptoRandomString = require('crypto-random-string')
 import { networkEverywhere } from 'network-everywhere'
@@ -36,10 +36,21 @@ export class DeviceDetailHelper {
       await this.createDeviceDetailFile()
     }
     const deviceDetail = readJsonObjectSync(this.deviceDetailPath, log, isDeviceDetail)
-    if (!deviceDetail) {
-      throw new Error(`Device detail file ${this.deviceDetailPath} is unreadable and has no readable backup`)
-    }
+      ?? await this.replaceCorruptDeviceDetail()
     this.deviceDetail = deviceDetail
+    return deviceDetail
+  }
+
+  // readJsonObjectSync has already kept the corrupt content as a .corrupt copy.
+  private async replaceCorruptDeviceDetail(): Promise<DeviceDetail> {
+    // A file that still can't be read is locked, not corrupt: it may hold a valid uuid, so it is left alone.
+    readFileSync(this.deviceDetailPath)
+    log.error(`Device detail file ${this.deviceDetailPath} is corrupt and has no readable backup, a new device uuid is created`)
+    await this.createDeviceDetailFile()
+    const deviceDetail = readJsonObjectSync(this.deviceDetailPath, log, isDeviceDetail)
+    if (!deviceDetail) {
+      throw new Error(`Device detail file ${this.deviceDetailPath} could not be recreated`)
+    }
     return deviceDetail
   }
 }
