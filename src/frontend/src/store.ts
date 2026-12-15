@@ -51,7 +51,6 @@ export interface Store<T extends Record<string, any>> {
 class StoreImpl<T> implements Store<T> {
   path: string
   data: T
-  private lastPersistedContent: string | undefined
 
   constructor(storeDir: string, public opts: StoreOptions<T>) {
     this.path = join(storeDir, opts.configName)
@@ -88,8 +87,7 @@ class StoreImpl<T> implements Store<T> {
     // we might lose that data.
     const content = JSON.stringify(this.data, null, 2)
     try {
-      writeFileWithBackupSync(this.path, content, this.lastPersistedContent, log)
-      this.lastPersistedContent = content
+      writeFileWithBackupSync(this.path, content, log)
     } catch (e) {
       log.error('Error persisting store', e)
     }

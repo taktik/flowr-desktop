@@ -75,20 +75,10 @@ export function writeFileAtomicSync(filePath: string, content: string): void {
   fsyncDirectorySync(dirname(filePath))
 }
 
-/**
- * Write a file atomically, first keeping `previousContent`, the version it replaces, as its `.bak` copy.
- * Pass undefined when no readable previous version is known.
- */
-export function writeFileWithBackupSync(
-  filePath: string,
-  content: string,
-  previousContent: string | undefined,
-  logger: JsonFileLogger,
-): void {
-  if (previousContent !== undefined && previousContent !== content) {
-    refreshBackupSync(filePath, previousContent, logger)
-  }
+/** Write a file atomically, then keep the same content as its `.bak` copy. */
+export function writeFileWithBackupSync(filePath: string, content: string, logger: JsonFileLogger): void {
   writeFileAtomicSync(filePath, content)
+  refreshBackupSync(filePath, content, logger)
 }
 
 function describeFile(filePath: string): string {
@@ -122,6 +112,7 @@ function readBackupSync<T>(
   filePath: string,
   logger: JsonFileLogger,
   isExpectedShape: JsonObjectGuard<T> | undefined,
+  { restore }: { restore: boolean },
 ): T | undefined {
   const backupPath = backupPathOf(filePath)
   let backupContent: string
@@ -134,6 +125,10 @@ function readBackupSync<T>(
       logger.error(`Could not read backup ${backupPath} either. ${describeFile(backupPath)}`, error)
     }
     return undefined
+  }
+  if (!restore) {
+    logger.warn(`Using the last readable copy ${backupPath} of ${filePath}`)
+    return data
   }
   try {
     writeFileAtomicSync(filePath, backupContent)
@@ -171,7 +166,8 @@ export function readJsonObjectSync<T>(
       return undefined
     }
     logger.error(`Could not read ${filePath}. ${describeFile(filePath)}`, error)
-    return readBackupSync<T>(filePath, logger, isExpectedShape)
+    // The file may only be locked, so it is left in place rather than replaced by its backup.
+    return readBackupSync<T>(filePath, logger, isExpectedShape, { restore: false })
   }
 
   try {
@@ -181,13 +177,25 @@ export function readJsonObjectSync<T>(
   } catch (error) {
     logger.error(`Could not parse ${filePath}. ${describeFile(filePath)}`, error)
     keepCorruptCopySync(filePath, logger)
-    return readBackupSync<T>(filePath, logger, isExpectedShape)
+    return readBackupSync<T>(filePath, logger, isExpectedShape, { restore: true })
+  }
+}
+
+function isBackupUpToDate(backupPath: string, content: string): boolean {
+  try {
+    return readFileSync(backupPath, 'utf8') === content
+  } catch {
+    return false
   }
 }
 
 function refreshBackupSync(filePath: string, content: string, logger: JsonFileLogger): void {
+  const backupPath = backupPathOf(filePath)
+  if (isBackupUpToDate(backupPath, content)) {
+    return
+  }
   try {
-    writeFileAtomicSync(backupPathOf(filePath), content)
+    writeFileAtomicSync(backupPath, content)
   } catch (error) {
     logger.error(`Could not back up ${filePath}`, error)
   }
