@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="script-src 'self';">
     <style>
         body {
@@ -40,27 +41,14 @@
 
         .item {
             max-width: 75%;
-        }
-
-        details {
-            width: 400px;
-            border: 1px solid #aaa;
-            border-radius: 4px;
-            padding: .5em .5em 0;
-        }
-
-        .detailsContent {
-            margin: auto;
-            display: flex;
-            justify-content: center;
-            width: 100%;
-        }
-
-        summary {
             text-align: center;
+        }
+        #url {
             font-weight: bold;
-            margin: -.5em -.5em 0;
-            padding: .5em;
+        }
+
+        #error {
+            color: rgba(255, 0, 0, 0.8);
         }
     </style>
 </head>
@@ -68,61 +56,16 @@
 <body>
     <div class="container">
         <div class="item">
-            <h2>Something went wrong</h2>
+            <h2 id="title"></h2>
         </div>
-        <details class="item" id="errorDetails">
-            <summary div id="url"> </summary>
-            <div class="detailsContent">
-                <p id="error" style="color: rgb(255, 0, 0,0.8)"> </p>
-            </div>
-            <div class="detailsContent">
-                <button id="reload" class="button buttonReload" onclick="reload()"> Reload </button>
-            </div>
-        </details>
-        <br>
-        <div id="timer" class="item"></div>
+        <p class="item" id="url"></p>
+        <p class="item" id="error"></p>
+        <div class="item" id="retry" hidden>
+            <button id="reload" class="button buttonReload">Try again now</button>
+            <p id="timer"></p>
+        </div>
     </div>
-    <script>
-        let Timer;
-
-        async function init() {
-            const data = await window.ipc.invoke('getErrorLoadingFlowr');
-            runTimer(data.remainingTime);
-            document.getElementById('url').innerHTML = data.url;
-            document.getElementById('errorDetails').addEventListener('toggle', function () {
-                if (document.getElementById('errorDetails').open) {
-                    const detailsError = document.getElementById('error');
-                    detailsError.innerText = data.lastError.trim();
-                    getDetails();
-                }
-            });
-        }
-
-        function getDetails() {
-            clearInterval(Timer);
-        }
-
-        function reload() {
-            window.ipc.send('reload');
-        }
-
-        //timer displayed when the user does nothing, we show him the next reload in a timer
-        function runTimer(remainingTime) {
-            let timeLeft = remainingTime ? Math.floor(remainingTime / 1000) : 120;
-
-            Timer = setInterval(function () {
-                if (timeLeft < 0) {
-                    clearInterval(Timer);
-                    reload();
-                } else {
-                    document.getElementById('timer').innerHTML = 'reload in...' + timeLeft;
-                    timeLeft -= 1;
-                }
-            }, 1000);
-        }
-
-        init()
-    </script>
+    <script src="redirect.js"></script>
 </body>
 
 </html>
