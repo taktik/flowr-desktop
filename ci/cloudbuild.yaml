@@ -1,0 +1,66 @@
+steps:
+    -   id: 'fetch-checkout'
+        name: 'gcr.io/cloud-builders/git'
+        entrypoint: 'bash'
+        args: [ '-c', 'git fetch --unshallow --tags && git checkout $BRANCH_NAME' ]
+
+    # Linux packages build on any machine: the native add-ons are never loaded on Linux (README),
+    # so one amd64 worker makes the x64 and arm64 .debs.
+    -   id: 'build'
+        name: 'node:22.23-bookworm'
+        entrypoint: 'bash'
+        secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+        args:
+            - '-c'
+            - |
+                set -euo pipefail
+                # package-lock.json fetches some packages from npm.taktik.be, which serves logged-in users only.
+                printf '//npm.taktik.be/repository/npm/:_auth=%s\n' "$(printf %s "$$REPO_USERNAME:$$REPO_PASSWORD" | base64 | tr -d '\n')" > "$$HOME/.npmrc"
+                npm ci
+                npm run install-app-deps
+                npm run build
+                npx electron-builder --config electron-builder.common.js --linux --publish never
+                # Widevine swaps in castlabs' Electron, so it comes after the standard packages.
+                npm run install-widevine
+                npm run copy-header
+                npx electron-builder --config electron-builder.widevine.js --linux --publish never
+                rm "$$HOME/.npmrc"
+                ls -l dist/*.deb
+                node -p "require('./package.json').version" > "$$BUILDER_OUTPUT/output"
+
+    # Nexus files a .deb under its package name, version and architecture, which the standard and Widevine
+    # builds share, and refuses to replace one. Lille's PCs run the Widevine build, so only it is published,
+    # once per version: a package already there is left as is.
+    -   id: 'publish-apt'
+        name: 'node:22.23-bookworm'
+        entrypoint: 'bash'
+        secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+        args:
+            - '-c'
+            - |
+                set -euo pipefail
+                for deb in dist/*-widevine.deb; do
+                    name=$(dpkg-deb -f "$$deb" Package)
+                    version=$(dpkg-deb -f "$$deb" Version)
+                    arch=$(dpkg-deb -f "$$deb" Architecture)
+                    url="https://apt.taktik.be/repository/apt/pool/$${name:0:1}/$$name/$${name}_$${version}_$${arch}.deb"
+                    status=$(curl -s -o /dev/null -w '%{http_code}' -u "$$REPO_USERNAME:$$REPO_PASSWORD" "$$url")
+                    case "$$status" in
+                        200) echo "$$name $$version $$arch is already on Nexus: not published" ;;
+                        404)
+                            curl -sSf -u "$$REPO_USERNAME:$$REPO_PASSWORD" -X POST -H 'Content-Type: multipart/form-data' --data-binary "@$$deb" https://apt.taktik.be/repository/apt/
+                            echo "$$name $$version $$arch published" ;;
+                        *) echo "Nexus answered HTTP $$status for $$url" >&2; exit 1 ;;
+                    esac
+                done
+
+availableSecrets:
+    secretManager:
+        -   versionName: projects/taktik-dev/secrets/ci-repo-username/versions/1
+            env: 'REPO_USERNAME'
+        -   versionName: projects/taktik-dev/secrets/ci-repo-password/versions/1
+            env: 'REPO_PASSWORD'
+
+options:
+    machineType: 'E2_HIGHCPU_8'
+timeout: 3600s
