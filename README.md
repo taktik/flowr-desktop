@@ -164,9 +164,9 @@ $ ./script/maven help # publish to taktik's maven repository
 ```
 
 ## Linux packages on CI
-taktik.ci (Cloud Build, set up in build-manager-config) builds every commit on `base` with [ci/cloudbuild.yaml](ci/cloudbuild.yaml): the standard and Widevine x64 `.deb`. Set the `_BUILD_ARM64` substitution to `'true'` to build arm64 too.
+taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. It builds the standard and Widevine x64 `.deb` and publishes the Widevine one to the APT repository on Nexus (`apt.taktik.be`). Set the `_BUILD_ARM64` substitution to `'true'` to build and publish arm64 too.
 
-The Widevine `.deb` is published to the APT repository on Nexus (`apt.taktik.be`). The version is the one in `package.json`, and Nexus refuses to replace a version it already has, so a build without a version bump publishes nothing. To release a Linux version: bump `version` in `package.json` and merge into `base`.
+The version is the one in `package.json`. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version. To release a Linux version: bump `version` in `package.json` and merge into `base`.
 
 Windows and macOS packages are still built by hand, as above.
 ## <a id="widevine"></a> Special notes on widevine builds

@@ -4,8 +4,33 @@ steps:
         entrypoint: 'bash'
         args: [ '-c', 'git fetch --unshallow --tags && git checkout $BRANCH_NAME' ]
 
+    # Nexus refuses to replace a version it already has, so only the architectures it lacks for the package.json
+    # version are built and published. With none missing, the build and publish steps do nothing.
+    -   id: 'check-nexus'
+        name: 'node:22.23-bookworm'
+        entrypoint: 'bash'
+        secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+        args:
+            - '-c'
+            - |
+                set -euo pipefail
+                version=$(node -p "require('./package.json').version")
+                echo "$$version" > "$$BUILDER_OUTPUT/output"
+                archs=(amd64)
+                if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(arm64); fi
+                : > archs.missing
+                for arch in "$${archs[@]}"; do
+                    url="https://apt.taktik.be/repository/apt/pool/f/flowr-desktop/flowr-desktop_$${version}_$${arch}.deb"
+                    status=$(curl -s -o /dev/null -w '%{http_code}' -u "$$REPO_USERNAME:$$REPO_PASSWORD" "$$url")
+                    case "$$status" in
+                        200) echo "flowr-desktop $$version $$arch is already on Nexus: not built" ;;
+                        404) echo "$$arch" >> archs.missing ;;
+                        *) echo "Nexus answered HTTP $$status for $$url" >&2; exit 1 ;;
+                    esac
+                done
+
     # Linux packages build on any machine: the native add-ons are never loaded on Linux (README),
-    # so one amd64 worker can make the arm64 .debs too, when _BUILD_ARM64 is 'true'.
+    # so one amd64 worker can make the arm64 .debs too.
     -   id: 'build'
         name: 'node:22.23-bookworm'
         entrypoint: 'bash'
@@ -14,11 +39,12 @@ steps:
             - '-c'
             - |
                 set -euo pipefail
+                if [ ! -s archs.missing ]; then echo 'Nothing to build'; exit 0; fi
+                # Naming the deb target makes electron-builder take these archs instead of the config's x64 and arm64.
+                archs=()
+                while read -r arch; do archs+=("--$${arch/amd64/x64}"); done < archs.missing
                 # package-lock.json fetches some packages from npm.taktik.be, which serves logged-in users only.
                 printf '//npm.taktik.be/repository/npm/:_auth=%s\n' "$(printf %s "$$REPO_USERNAME:$$REPO_PASSWORD" | base64 | tr -d '\n')" > "$$HOME/.npmrc"
-                # Naming the deb target makes electron-builder take these archs instead of the config's x64 and arm64.
-                archs=(--x64)
-                if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(--arm64); fi
                 npm ci
                 npm run install-app-deps
                 npm run build
@@ -29,11 +55,9 @@ steps:
                 npx electron-builder --config electron-builder.widevine.js --linux deb "$${archs[@]}" --publish never
                 rm "$$HOME/.npmrc"
                 ls -l dist/*.deb
-                node -p "require('./package.json').version" > "$$BUILDER_OUTPUT/output"
 
-    # Nexus files a .deb under its package name, version and architecture, which the standard and Widevine
-    # builds share, and refuses to replace one. Lille's PCs run the Widevine build, so only it is published,
-    # once per version: a package already there is left as is.
+    # The standard and Widevine .debs share package name, version and architecture, so Nexus can hold only one of
+    # them. Lille's PCs run the Widevine build, so it is the one published.
     -   id: 'publish-apt'
         name: 'node:22.23-bookworm'
         entrypoint: 'bash'
@@ -42,19 +66,10 @@ steps:
             - '-c'
             - |
                 set -euo pipefail
+                shopt -s nullglob
                 for deb in dist/*-widevine.deb; do
-                    name=$(dpkg-deb -f "$$deb" Package)
-                    version=$(dpkg-deb -f "$$deb" Version)
-                    arch=$(dpkg-deb -f "$$deb" Architecture)
-                    url="https://apt.taktik.be/repository/apt/pool/$${name:0:1}/$$name/$${name}_$${version}_$${arch}.deb"
-                    status=$(curl -s -o /dev/null -w '%{http_code}' -u "$$REPO_USERNAME:$$REPO_PASSWORD" "$$url")
-                    case "$$status" in
-                        200) echo "$$name $$version $$arch is already on Nexus: not published" ;;
-                        404)
-                            curl -sSf -u "$$REPO_USERNAME:$$REPO_PASSWORD" -X POST -H 'Content-Type: multipart/form-data' --data-binary "@$$deb" https://apt.taktik.be/repository/apt/
-                            echo "$$name $$version $$arch published" ;;
-                        *) echo "Nexus answered HTTP $$status for $$url" >&2; exit 1 ;;
-                    esac
+                    curl -sSf -u "$$REPO_USERNAME:$$REPO_PASSWORD" -X POST -H 'Content-Type: multipart/form-data' --data-binary "@$$deb" https://apt.taktik.be/repository/apt/
+                    echo "$$deb published"
                 done
 
 substitutions:
