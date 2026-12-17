@@ -5,7 +5,7 @@ steps:
         args: [ '-c', 'git fetch --unshallow --tags && git checkout $BRANCH_NAME' ]
 
     # Linux packages build on any machine: the native add-ons are never loaded on Linux (README),
-    # so one amd64 worker makes the x64 and arm64 .debs.
+    # so one amd64 worker can make the arm64 .debs too, when _BUILD_ARM64 is 'true'.
     -   id: 'build'
         name: 'node:22.23-bookworm'
         entrypoint: 'bash'
@@ -16,14 +16,17 @@ steps:
                 set -euo pipefail
                 # package-lock.json fetches some packages from npm.taktik.be, which serves logged-in users only.
                 printf '//npm.taktik.be/repository/npm/:_auth=%s\n' "$(printf %s "$$REPO_USERNAME:$$REPO_PASSWORD" | base64 | tr -d '\n')" > "$$HOME/.npmrc"
+                # Naming the deb target makes electron-builder take these archs instead of the config's x64 and arm64.
+                archs=(--x64)
+                if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(--arm64); fi
                 npm ci
                 npm run install-app-deps
                 npm run build
-                npx electron-builder --config electron-builder.common.js --linux --publish never
+                npx electron-builder --config electron-builder.common.js --linux deb "$${archs[@]}" --publish never
                 # Widevine swaps in castlabs' Electron, so it comes after the standard packages.
                 npm run install-widevine
                 npm run copy-header
-                npx electron-builder --config electron-builder.widevine.js --linux --publish never
+                npx electron-builder --config electron-builder.widevine.js --linux deb "$${archs[@]}" --publish never
                 rm "$$HOME/.npmrc"
                 ls -l dist/*.deb
                 node -p "require('./package.json').version" > "$$BUILDER_OUTPUT/output"
@@ -53,6 +56,9 @@ steps:
                         *) echo "Nexus answered HTTP $$status for $$url" >&2; exit 1 ;;
                     esac
                 done
+
+substitutions:
+    _BUILD_ARM64: 'false'
 
 availableSecrets:
     secretManager:
