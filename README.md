@@ -162,6 +162,13 @@ Two script are available to help build and publish
 $ ./script/build help # build for a given platform
 $ ./script/maven help # publish to taktik's maven repository
 ```
+
+## Linux packages on CI
+taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. It builds the standard and Widevine x64 `.deb` and publishes the Widevine one to the APT repository on Nexus (`apt.taktik.be`). Set the `_BUILD_ARM64` substitution to `'true'` to build and publish arm64 too.
+
+The version is the one in `package.json`. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version. To release a Linux version: bump `version` in `package.json` and merge into `base`.
+
+Windows and macOS packages are still built by hand, as above.
 ## <a id="widevine"></a> Special notes on widevine builds
 OSX and Windows builds require VMP signing for Widevine CDM support. Please read the below section(s) first, but if you need it more info can be found [here](https://github.com/castlabs/electron-releases/wiki/EVS).
 
