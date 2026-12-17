@@ -72,8 +72,39 @@ steps:
                     echo "$$deb published"
                 done
 
+    # Windows packages build on a temporary Windows VM, alongside the Linux ones: README § Windows packages on CI.
+    -   id: 'pack-windows-source'
+        name: 'gcr.io/cloud-builders/git'
+        waitFor: [ 'fetch-checkout' ]
+        entrypoint: 'bash'
+        args: [ '-c', 'git archive --format=zip -o windows-source.zip HEAD' ]
+
+    -   id: 'build-windows'
+        name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+        waitFor: [ 'pack-windows-source' ]
+        entrypoint: 'bash'
+        secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+        env:
+            - 'BUILD_ID=$BUILD_ID'
+            - 'PROJECT_ID=$PROJECT_ID'
+            - 'WIN_NEXUS_URL=${_WIN_NEXUS_URL}'
+            - 'WIN_BUCKET=${_WIN_BUCKET}'
+            - 'WIN_VM_SERVICE_ACCOUNT=${_WIN_VM_SERVICE_ACCOUNT}'
+            - 'WIN_ZONE=${_WIN_ZONE}'
+            - 'WIN_MACHINE_TYPE=${_WIN_MACHINE_TYPE}'
+        args:
+            - '-c'
+            - |
+                if [ "${_BUILD_WINDOWS}" = 'true' ]; then ci/windows-vm.sh; else echo 'Windows build off: _BUILD_WINDOWS is not true'; fi
+
 substitutions:
     _BUILD_ARM64: 'false'
+    _BUILD_WINDOWS: 'false'
+    _WIN_NEXUS_URL: ''
+    _WIN_BUCKET: ''
+    _WIN_VM_SERVICE_ACCOUNT: ''
+    _WIN_ZONE: 'europe-west1-b'
+    _WIN_MACHINE_TYPE: 'n2-standard-4'
 
 availableSecrets:
     secretManager:
@@ -84,4 +115,4 @@ availableSecrets:
 
 options:
     machineType: 'E2_HIGHCPU_8'
-timeout: 3600s
+timeout: 10800s

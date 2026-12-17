@@ -168,7 +168,19 @@ taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml
 
 The version is the one in `package.json`. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version. To release a Linux version: bump `version` in `package.json` and merge into `base`.
 
-Windows and macOS packages are still built by hand, as above.
+## Windows packages on CI
+Cloud Build has no Windows workers, and the native add-ons compile only on Windows. So the `build-windows` step of [ci/cloudbuild.yaml](ci/cloudbuild.yaml) ([ci/windows-vm.sh](ci/windows-vm.sh)) starts a temporary Windows Server VM, whose startup script [ci/windows-build.ps1](ci/windows-build.ps1) builds the standard and Widevine `.exe` and `.zip`. The step then uploads them to the Nexus raw repository `_WIN_NEXUS_URL`, under `<version>/`, and deletes the VM. It runs alongside the Linux build, takes about an hour, and starts the VM only when Nexus lacks one of the four files for the `package.json` version.
+
+It is off until `_BUILD_WINDOWS` is `'true'`, which needs, once, from someone with rights on `taktik-dev`:
+- the substitutions `_WIN_NEXUS_URL` (a Nexus raw repository the `ci-repo-*` login can write to), `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`; `_WIN_ZONE` and `_WIN_MACHINE_TYPE` have defaults;
+- a bucket for the source, packages and result marker of each build, kept under the build's ID and deleted after it;
+- the castlabs EVS login, for Widevine signing, as the secrets `castlabs-evs-username` and `castlabs-evs-password`;
+- a service account for the VM, allowed to read the secrets `ci-repo-username`, `ci-repo-password` and both `castlabs-evs-*`, and to read and write the bucket;
+- on the Cloud Build service account: `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's service account, and read and write on the bucket.
+
+The VM gets an external IP on the `default` network for its downloads. If that network allows RDP from anywhere (`default-allow-rdp`), the VM is reachable on port 3389 while it runs, though it has no password set.
+
+macOS packages are still built by hand, as above.
 ## <a id="widevine"></a> Special notes on widevine builds
 OSX and Windows builds require VMP signing for Widevine CDM support. Please read the below section(s) first, but if you need it more info can be found [here](https://github.com/castlabs/electron-releases/wiki/EVS).
 
