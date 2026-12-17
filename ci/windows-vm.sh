@@ -9,7 +9,7 @@ for name in WIN_NEXUS_URL WIN_BUCKET WIN_VM_SERVICE_ACCOUNT WIN_ZONE WIN_MACHINE
     [ -n "${!name:-}" ] || missing+=("_$name")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-    echo "_BUILD_WINDOWS is 'true', but these substitutions are empty: ${missing[*]} (README § Windows packages on CI)" >&2
+    echo "The Windows build needs these substitutions, which are empty: ${missing[*]} (README § Windows packages on CI)" >&2
     exit 1
 fi
 

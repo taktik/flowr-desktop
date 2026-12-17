@@ -93,14 +93,10 @@ steps:
             - 'WIN_VM_SERVICE_ACCOUNT=${_WIN_VM_SERVICE_ACCOUNT}'
             - 'WIN_ZONE=${_WIN_ZONE}'
             - 'WIN_MACHINE_TYPE=${_WIN_MACHINE_TYPE}'
-        args:
-            - '-c'
-            - |
-                if [ "${_BUILD_WINDOWS}" = 'true' ]; then ci/windows-vm.sh; else echo 'Windows build off: _BUILD_WINDOWS is not true'; fi
+        args: [ '-c', 'ci/windows-vm.sh' ]
 
 substitutions:
     _BUILD_ARM64: 'false'
-    _BUILD_WINDOWS: 'false'
     _WIN_NEXUS_URL: ''
     _WIN_BUCKET: ''
     _WIN_VM_SERVICE_ACCOUNT: ''
