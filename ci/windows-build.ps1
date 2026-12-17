@@ -13,13 +13,16 @@ function Get-Metadata([string]$Key) {
     Invoke-RestMethod -Headers @{ 'Metadata-Flavor' = 'Google' } -Uri "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$Key"
 }
 
-# A native command doesn't throw when it fails. The message leaves out the arguments, which may hold a password.
-function Invoke-Checked([string]$Command, [string[]]$Arguments) {
-    & $Command @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments[0]) exited with code $LASTEXITCODE" }
+# The exit code tells a native command's failure: under 'Stop', Windows PowerShell 5.1 would throw on any stderr line,
+# which gcloud's progress and npm's warnings are. The message leaves out the arguments, which may hold a password.
+function Invoke-Checked([string]$Command, [string[]]$Arguments, [int[]]$SuccessCodes = @(0)) {
+    $ErrorActionPreference = 'Continue'
+    & $Command @Arguments 2>&1 | ForEach-Object { "$_" }
+    if ($SuccessCodes -notcontains $LASTEXITCODE) { throw "$Command $($Arguments[0]) exited with code $LASTEXITCODE" }
 }
 
 function Read-Secret([string]$Name) {
+    $ErrorActionPreference = 'Continue'
     $value = & gcloud secrets versions access latest "--secret=$Name" "--project=$secretsProject"
     if ($LASTEXITCODE -ne 0) { throw "The VM's service account can't read the secret $Name in $secretsProject" }
     return ($value -join "`n").Trim()
@@ -44,7 +47,8 @@ try {
     Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
     Update-Path
     # git: npm run install-widevine installs castlabs' Electron from a GitHub URL.
-    Invoke-Checked choco @('install', '-y', '--no-progress', 'git', 'python312', 'visualstudio2022-workload-vctools')
+    # 1641 and 3010: installed, reboot wanted, which the build doesn't need.
+    Invoke-Checked choco @('install', '-y', '--no-progress', 'git', 'python312', 'visualstudio2022-workload-vctools') @(0, 1641, 3010)
     Update-Path
     # electron-builder.widevine.js signs through $PYTHON3.
     $env:PYTHON3 = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
@@ -84,4 +88,4 @@ try {
 }
 
 Set-Content -Path "$work\result" -Value $result
-& gcloud storage cp "$work\result" "$prefix/result"
+try { Invoke-Checked gcloud @('storage', 'cp', "$work\result", "$prefix/result") } catch { Write-Output "Result upload failed: $_" }

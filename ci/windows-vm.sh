@@ -13,7 +13,8 @@ if [ ${#missing[@]} -gt 0 ]; then
     exit 1
 fi
 
-version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+# The first "version" in package.json is the package's own; the cloud-sdk image has no node or python3.
+version=$(grep -m1 -oE '"version": *"[^"]+"' package.json | cut -d'"' -f4)
 nexus="${WIN_NEXUS_URL%/}/$version"
 files=()
 for variant in '' '-widevine'; do
@@ -24,7 +25,7 @@ done
 
 to_publish=()
 for file in "${files[@]}"; do
-    status=$(curl -s -o /dev/null -w '%{http_code}' -u "$REPO_USERNAME:$REPO_PASSWORD" "$nexus/$file")
+    status=$(curl -sI -o /dev/null -w '%{http_code}' -u "$REPO_USERNAME:$REPO_PASSWORD" "$nexus/$file")
     case "$status" in
         200) echo "$file is already on Nexus" ;;
         404) to_publish+=("$file") ;;
@@ -55,9 +56,9 @@ gcloud compute instances create "$vm" \
     --metadata-from-file windows-startup-script-ps1=ci/windows-build.ps1 \
     --metadata "flowr-build-prefix=$folder,flowr-secrets-project=$PROJECT_ID"
 
-print_vm_log() {
+vm_log() {
     gcloud compute instances get-serial-port-output "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" 2>/dev/null |
-        grep -E 'windows-startup-script|GCEMetadataScripts' | tail -n 200 || true
+        grep -E 'windows-startup-script|GCEMetadataScripts' || true
 }
 
 result=''
@@ -68,10 +69,15 @@ for _ in $(seq 1 170); do
         echo "The VM $vm is gone before it wrote a result" >&2
         exit 1
     fi
+    # The script writes its result last, so a finished script without one was cut short (a reboot, for one).
+    if vm_log | grep -c 'Finished running startup scripts' >/dev/null; then
+        result=$(gcloud storage cat "$folder/result" 2>/dev/null) || true
+        break
+    fi
 done
-print_vm_log
+vm_log | tail -n 200
 if [ "$result" != 'done' ]; then
-    echo "Windows build: ${result:-no result after 170 min}" >&2
+    echo "Windows build: ${result:-the VM wrote no result}" >&2
     exit 1
 fi
 

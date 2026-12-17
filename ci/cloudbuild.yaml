@@ -72,10 +72,11 @@ steps:
                     echo "$$deb published"
                 done
 
-    # Windows packages build on a temporary Windows VM, alongside the Linux ones: README § Windows packages on CI.
+    # Windows packages build on a temporary Windows VM: README § Windows packages on CI. They come after the Linux
+    # ones because a failed step cancels the steps still running, and a Windows failure must not cancel the .deb.
     -   id: 'pack-windows-source'
         name: 'gcr.io/cloud-builders/git'
-        waitFor: [ 'fetch-checkout' ]
+        waitFor: [ 'publish-apt' ]
         entrypoint: 'bash'
         args: [ '-c', 'git archive --format=zip -o windows-source.zip HEAD' ]
 
