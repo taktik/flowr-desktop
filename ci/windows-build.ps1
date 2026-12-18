@@ -1,4 +1,4 @@
-# Startup script of the temporary Windows VM that ci/windows-vm.sh creates. It builds the standard and Widevine
+# Startup script of the temporary Windows VM that ci/windows-vm.sh creates from the image ci/windows-image makes. It builds the standard and Widevine
 # Windows packages from the source in the build's bucket folder, uploads them to <folder>/dist/, and writes
 # <folder>/result ("done" or "failed: <reason>") last. Its output goes to the VM's serial port 1.
 $ErrorActionPreference = 'Stop'
@@ -43,12 +43,7 @@ try {
     Set-Location "$work\src"
 
     Set-ExecutionPolicy Bypass -Scope Process -Force
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
-    Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-    Update-Path
-    # git: npm run install-widevine installs castlabs' Electron from a GitHub URL.
-    # 1641 and 3010: installed, reboot wanted, which the build doesn't need.
-    Invoke-Checked choco @('install', '-y', '--no-progress', 'git', 'python312', 'visualstudio2022-workload-vctools') @(0, 1641, 3010)
+    # The flowr-desktop-windows-builder image (ci/windows-image) holds the VS Build Tools, Python and git.
     Update-Path
     # electron-builder.widevine.js signs through $PYTHON3.
     $env:PYTHON3 = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source

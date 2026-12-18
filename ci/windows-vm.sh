@@ -40,7 +40,7 @@ gcloud storage cp windows-source.zip "$folder/source.zip"
 # --max-run-duration deletes the VM even when Cloud Build kills this step before the trap runs.
 gcloud compute instances create "$vm" \
     --project "$PROJECT_ID" --zone "$WIN_ZONE" --machine-type "$WIN_MACHINE_TYPE" \
-    --image-project windows-cloud --image-family windows-2022 \
+    --image-project "$PROJECT_ID" --image-family flowr-desktop-windows-builder \
     --boot-disk-size 100GB --boot-disk-type pd-balanced \
     --service-account "$WIN_VM_SERVICE_ACCOUNT" --scopes cloud-platform \
     --max-run-duration 3h --instance-termination-action DELETE \
