@@ -50,7 +50,8 @@ try {
 
     # .nvmrc may name only a minor version (v22.23): nodejs.org's index lists the newest patch first.
     $nvmrc = (Get-Content .nvmrc -Raw).Trim()
-    $node = Invoke-RestMethod 'https://nodejs.org/dist/index.json' |
+    # The parentheses make Windows PowerShell 5.1 pass the releases one by one, not the whole array as one object.
+    $node = (Invoke-RestMethod 'https://nodejs.org/dist/index.json') |
         Where-Object { $_.version -eq $nvmrc -or $_.version -like "$nvmrc.*" } |
         Select-Object -First 1
     if (-not $node) { throw "nodejs.org has no release matching .nvmrc ($nvmrc)" }
@@ -82,5 +83,5 @@ try {
     Write-Output "Windows build $result"
 }
 
-Set-Content -Path "$work\result" -Value $result
+Set-Content -Path "$work\result" -Value $result -NoNewline
 try { Invoke-Checked gcloud @('storage', 'cp', "$work\result", "$prefix/result") } catch { Write-Output "Result upload failed: $_" }

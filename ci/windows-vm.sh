@@ -53,7 +53,8 @@ vm_log() {
 }
 
 result=''
-for _ in $(seq 1 55); do
+# 40 min: the Linux steps take part of the build's 1 h first.
+for _ in $(seq 1 40); do
     sleep 60
     if result=$(gcloud storage cat "$folder/result" 2>/dev/null); then break; fi
     if ! gcloud compute instances describe "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" --format 'value(status)' >/dev/null 2>&1; then
@@ -67,6 +68,7 @@ for _ in $(seq 1 55); do
     fi
 done
 vm_log | tail -n 200
+result=${result%$'\r'}
 if [ "$result" != 'done' ]; then
     echo "Windows build: ${result:-the VM wrote no result}" >&2
     exit 1

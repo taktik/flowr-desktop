@@ -166,15 +166,15 @@ $ ./script/maven help # publish to taktik's maven repository
 ## Packages on CI
 taktik.ci runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. To release: bump `version` in `package.json` and merge into `base`.
 
-- **GitHub release:** every package CI builds goes to the release `v<version>`, created as a draft if needed ([ci/github-release.sh](ci/github-release.sh)). Add the macOS packages by hand (see above), then publish it.
-- **Linux:** the standard and Widevine x64 `.deb` go to the GitHub release; the Widevine one also goes to Nexus apt (`apt.taktik.be`). Built only when Nexus doesn't have that version yet. `_BUILD_ARM64: 'true'` adds arm64.
+- **GitHub release:** every package CI builds goes to the release `v<version>`, created as a draft if needed ([ci/github-release.sh](ci/github-release.sh)). CI never adds files to a published release. Add the macOS packages by hand (see above), then publish it.
+- **Linux:** the standard and Widevine x64 `.deb` go to the GitHub release; the Widevine one also goes to Nexus apt (`apt.taktik.be`). Built only when Nexus or the GitHub release lacks that version. `_BUILD_ARM64: 'true'` adds arm64.
 - **Windows:** the native add-ons only compile on Windows, so [ci/windows-vm.sh](ci/windows-vm.sh) starts a temporary Windows Server Core VM that runs [ci/windows-build.ps1](ci/windows-build.ps1), uploads the `.exe` and `.zip` to the release, then deletes the VM. Runs only when the release is missing a Windows file, after the Linux packages.
 - **Test branch:** a branch other than `base` with its own trigger builds only Windows, into the draft release `test-<branch>-v<version>`.
 
 ### One-time setup (GCP project `taktik-dev`)
 - Secret `flowr-desktop-github-token`: a GitHub token that can write the repository's releases.
 - Secrets `castlabs-evs-username` and `castlabs-evs-password`: the castlabs login for Widevine signing.
-- A bucket and a service account for the VM. The VM's account reads the `ci-repo-*` and `castlabs-evs-*` secrets and the bucket; the Cloud Build account gets `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's account, and the bucket. Their names go in `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`, on the flowr-desktop entry in build-manager-config.
+- A bucket, with a lifecycle rule that deletes objects after 1 day (a build cut short leaves its folder), and a service account for the VM. The VM's account reads the `ci-repo-*` and `castlabs-evs-*` secrets and the bucket; the Cloud Build account gets `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's account, and the bucket. Their names go in `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`, on the flowr-desktop entry in build-manager-config.
 - The VM image: run [ci/windows-image/create.sh](ci/windows-image/create.sh) (about 30 min). It installs VS Build Tools, Python and git ([setup.ps1](ci/windows-image/setup.ps1)). Run it again only when those tools need an update; Node comes from `.nvmrc` at build time.
 
 The VM has a public IP for its downloads: check that the `default` network doesn't open RDP (port 3389) to everyone.
