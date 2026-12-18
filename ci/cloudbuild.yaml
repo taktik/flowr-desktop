@@ -74,11 +74,24 @@ steps:
                     echo "$$deb published"
                 done
 
-    # Windows packages build on a temporary Windows VM: README § Windows packages on CI. They come after the Linux
+    # Every .deb built, standard and Widevine, also goes to the GitHub release.
+    -   id: 'publish-github'
+        name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+        entrypoint: 'bash'
+        env: [ 'BRANCH_NAME=$BRANCH_NAME', 'COMMIT_SHA=$COMMIT_SHA', 'PROJECT_ID=$PROJECT_ID' ]
+        args:
+            - '-c'
+            - |
+                shopt -s nullglob
+                debs=(dist/*.deb)
+                if [ $${#debs[@]} -eq 0 ]; then echo 'No .deb built'; exit 0; fi
+                ci/github-release.sh upload "$${debs[@]}"
+
+    # Windows packages build on a temporary Windows VM: README § Packages on CI. They come after the Linux
     # ones because a failed step cancels the steps still running, and a Windows failure must not cancel the .deb.
     -   id: 'pack-windows-source'
         name: 'gcr.io/cloud-builders/git'
-        waitFor: [ 'publish-apt' ]
+        waitFor: [ 'publish-github' ]
         entrypoint: 'bash'
         args: [ '-c', 'git archive --format=zip -o windows-source.zip HEAD' ]
 
@@ -86,11 +99,11 @@ steps:
         name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
         waitFor: [ 'pack-windows-source' ]
         entrypoint: 'bash'
-        secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
         env:
             - 'BUILD_ID=$BUILD_ID'
+            - 'BRANCH_NAME=$BRANCH_NAME'
+            - 'COMMIT_SHA=$COMMIT_SHA'
             - 'PROJECT_ID=$PROJECT_ID'
-            - 'WIN_NEXUS_URL=${_WIN_NEXUS_URL}'
             - 'WIN_BUCKET=${_WIN_BUCKET}'
             - 'WIN_VM_SERVICE_ACCOUNT=${_WIN_VM_SERVICE_ACCOUNT}'
             - 'WIN_ZONE=${_WIN_ZONE}'
@@ -99,7 +112,6 @@ steps:
 
 substitutions:
     _BUILD_ARM64: 'false'
-    _WIN_NEXUS_URL: ''
     _WIN_BUCKET: ''
     _WIN_VM_SERVICE_ACCOUNT: ''
     _WIN_ZONE: 'europe-west1-b'

@@ -163,23 +163,26 @@ $ ./script/build help # build for a given platform
 $ ./script/maven help # publish to taktik's maven repository
 ```
 
-## Linux packages on CI
-taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. It builds the standard and Widevine x64 `.deb` and publishes the Widevine one to the APT repository on Nexus (`apt.taktik.be`). Set the `_BUILD_ARM64` substitution to `'true'` to build and publish arm64 too.
+## Packages on CI
+taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. The version is the one in `package.json`. To release a version: bump `version` in `package.json` and merge into `base`.
 
-The version is the one in `package.json`. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version. To release a Linux version: bump `version` in `package.json` and merge into `base`.
+Every package goes to the GitHub release `v<version>` ([ci/github-release.sh](ci/github-release.sh)). CI creates it as a draft when it doesn't exist, and uploads only the files it doesn't hold yet. Someone then adds the macOS packages, still built by hand as above, and publishes the release. A branch other than `base` that has its own trigger builds only the Windows packages, into a draft release `test-<branch>-v<version>`.
 
-## Windows packages on CI
-Cloud Build has no Windows workers, and the native add-ons compile only on Windows. So the `build-windows` step of [ci/cloudbuild.yaml](ci/cloudbuild.yaml) ([ci/windows-vm.sh](ci/windows-vm.sh)) starts a temporary Windows Server VM, whose startup script [ci/windows-build.ps1](ci/windows-build.ps1) builds the standard and Widevine `.exe` and `.zip`. The step then uploads them to the Nexus raw repository `_WIN_NEXUS_URL`, under `<version>/`, and deletes the VM. It runs after the Linux packages are published, takes about an hour, and starts the VM only when Nexus lacks one of the four files for the `package.json` version.
+### Linux
+CI builds the standard and Widevine x64 `.deb`, uploads both to the GitHub release, and publishes the Widevine one to the APT repository on Nexus (`apt.taktik.be`). Set the `_BUILD_ARM64` substitution to `'true'` to build and publish arm64 too. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version.
 
-It needs the substitutions `_WIN_NEXUS_URL` (a Nexus raw repository the `ci-repo-*` login can write to), `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`, set on the flowr-desktop entry in build-manager-config; `_WIN_ZONE` and `_WIN_MACHINE_TYPE` have defaults. Until they are set, the Windows step fails and names the missing ones, after the `.deb` is published. Someone with rights on `taktik-dev` sets up, once:
-- a bucket for the source, packages and result marker of each build, kept under the build's ID and deleted after it;
+### Windows
+Cloud Build has no Windows workers, and the native add-ons compile only on Windows. So the `build-windows` step ([ci/windows-vm.sh](ci/windows-vm.sh)) starts a temporary Windows Server VM, whose startup script [ci/windows-build.ps1](ci/windows-build.ps1) builds the standard and Widevine `.exe` and `.zip`. The step uploads them to the GitHub release and deletes the VM. It runs after the Linux packages are published, takes about an hour, and starts the VM only when the release lacks one of the four files.
+
+### One-time setup
+The substitutions `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT` are set on the flowr-desktop entry in build-manager-config; `_WIN_ZONE` and `_WIN_MACHINE_TYPE` have defaults. Until the setup below exists, the GitHub and Windows steps fail and say what is missing, after the `.deb` is published to Nexus. Someone with rights on `taktik-dev` sets up, once:
+- the secret `flowr-desktop-github-token`: a GitHub token allowed to write the releases of `taktik/flowr-desktop`, readable by the Cloud Build service account;
+- a bucket for the source, packages and result marker of each Windows build, kept under the build's ID and deleted after it;
 - the castlabs EVS login, for Widevine signing, as the secrets `castlabs-evs-username` and `castlabs-evs-password`;
 - a service account for the VM, allowed to read the secrets `ci-repo-username`, `ci-repo-password` and both `castlabs-evs-*`, and to read and write the bucket;
 - on the Cloud Build service account: `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's service account, and read and write on the bucket.
 
 The VM gets an external IP on the `default` network for its downloads. If that network allows RDP from anywhere (`default-allow-rdp`), the VM is reachable on port 3389 while it runs, though it has no password set.
-
-macOS packages are still built by hand, as above.
 ## <a id="widevine"></a> Special notes on widevine builds
 OSX and Windows builds require VMP signing for Widevine CDM support. Please read the below section(s) first, but if you need it more info can be found [here](https://github.com/castlabs/electron-releases/wiki/EVS).
 

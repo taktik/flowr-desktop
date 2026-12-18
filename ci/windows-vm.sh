@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # Cloud Build step: builds the standard and Widevine Windows packages on a temporary Compute Engine VM
-# (ci/windows-build.ps1 is its startup script), then uploads to the Nexus raw repository the ones it lacks
-# for the package.json version. Cloud Build has no Windows workers, and the native add-ons only compile on Windows.
+# (ci/windows-build.ps1 is its startup script), then uploads to the GitHub release the ones it lacks
+# (ci/github-release.sh). Cloud Build has no Windows workers, and the native add-ons only compile on Windows.
 set -euo pipefail
 
 missing=()
-for name in WIN_NEXUS_URL WIN_BUCKET WIN_VM_SERVICE_ACCOUNT WIN_ZONE WIN_MACHINE_TYPE; do
+for name in WIN_BUCKET WIN_VM_SERVICE_ACCOUNT WIN_ZONE WIN_MACHINE_TYPE; do
     [ -n "${!name:-}" ] || missing+=("_$name")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-    echo "The Windows build needs these substitutions, which are empty: ${missing[*]} (README § Windows packages on CI)" >&2
+    echo "The Windows build needs these substitutions, which are empty: ${missing[*]} (README § Packages on CI)" >&2
     exit 1
 fi
 
 # The first "version" in package.json is the package's own; the cloud-sdk image has no node or python3.
 version=$(grep -m1 -oE '"version": *"[^"]+"' package.json | cut -d'"' -f4)
-nexus="${WIN_NEXUS_URL%/}/$version"
 files=()
 for variant in '' '-widevine'; do
     for ext in exe zip; do
@@ -23,17 +22,9 @@ for variant in '' '-widevine'; do
     done
 done
 
-to_publish=()
-for file in "${files[@]}"; do
-    status=$(curl -sI -o /dev/null -w '%{http_code}' -u "$REPO_USERNAME:$REPO_PASSWORD" "$nexus/$file")
-    case "$status" in
-        200) echo "$file is already on Nexus" ;;
-        404) to_publish+=("$file") ;;
-        *) echo "Nexus answered HTTP $status for $nexus/$file" >&2; exit 1 ;;
-    esac
-done
-if [ ${#to_publish[@]} -eq 0 ]; then
-    echo "Nexus has every Windows package of $version: nothing to build"
+missing_files=$(ci/github-release.sh missing "${files[@]}")
+if [ -z "$missing_files" ]; then
+    echo "The GitHub release has every Windows package of $version: nothing to build"
     exit 0
 fi
 
@@ -83,7 +74,4 @@ fi
 
 mkdir -p dist-windows
 gcloud storage cp "$folder/dist/*" dist-windows/
-for file in "${to_publish[@]}"; do
-    curl -sSf -u "$REPO_USERNAME:$REPO_PASSWORD" --upload-file "dist-windows/$file" "$nexus/$file"
-    echo "$file published to $nexus/"
-done
+ci/github-release.sh upload "${files[@]/#/dist-windows/}"
