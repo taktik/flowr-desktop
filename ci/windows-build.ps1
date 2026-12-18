@@ -43,6 +43,7 @@ try {
     Set-Location "$work\src"
 
     Set-ExecutionPolicy Bypass -Scope Process -Force
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
     # The flowr-desktop-windows-builder image (ci/windows-image) holds the VS Build Tools, Python and git.
     Update-Path
     # electron-builder.widevine.js signs through $PYTHON3, unquoted in a shell command: a space in the path breaks it.
@@ -65,16 +66,17 @@ try {
     $env:NPM_CONFIG_USERCONFIG = "$work\npmrc"
     Set-Content -Path $env:NPM_CONFIG_USERCONFIG -Value "//npm.taktik.be/repository/npm/:_auth=$auth"
 
-    Invoke-Checked npm @('ci')
-    Invoke-Checked npm @('run', 'install-app-deps')
-    Invoke-Checked npm @('run', 'build')
-    Invoke-Checked npx @('electron-builder', '--config', 'electron-builder.common.js', '--win', '--publish', 'never')
+    # npm.cmd, not npm: under Windows PowerShell 5.1, npm.ps1 rebuilds its arguments from the caller's command line.
+    Invoke-Checked npm.cmd @('ci')
+    Invoke-Checked npm.cmd @('run', 'install-app-deps')
+    Invoke-Checked npm.cmd @('run', 'build')
+    Invoke-Checked npx.cmd @('electron-builder', '--config', 'electron-builder.common.js', '--win', '--publish', 'never')
     # Widevine swaps in castlabs' Electron, so it comes after the standard packages.
-    Invoke-Checked npm @('run', 'install-widevine')
-    Invoke-Checked npm @('run', 'copy-header')
+    Invoke-Checked npm.cmd @('run', 'install-widevine')
+    Invoke-Checked npm.cmd @('run', 'copy-header')
     Invoke-Checked $env:PYTHON3 @('-m', 'pip', 'install', '--upgrade', 'castlabs-evs')
     Invoke-Checked $env:PYTHON3 @('-m', 'castlabs_evs.account', 'reauth', '-A', (Read-Secret 'castlabs-evs-username'), '-P', (Read-Secret 'castlabs-evs-password'))
-    Invoke-Checked npx @('electron-builder', '--config', 'electron-builder.widevine.js', '--win', '--publish', 'never')
+    Invoke-Checked npx.cmd @('electron-builder', '--config', 'electron-builder.widevine.js', '--win', '--publish', 'never')
     Remove-Item $env:NPM_CONFIG_USERCONFIG
 
     Get-ChildItem dist\*.exe, dist\*.zip | Format-Table Name, Length

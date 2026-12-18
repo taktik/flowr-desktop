@@ -172,7 +172,7 @@ taktik.ci runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base
 - **Test branch:** a branch other than `base` with its own trigger builds only Windows, into a draft release `test-<branch>-<commit>` for each commit. Delete those drafts by hand when done.
 
 ### One-time setup (GCP project `taktik-dev`)
-- Secret `flowr-desktop-github-token`: a GitHub token that can write the repository's releases.
+- Secret `flowr-desktop-github-token`: a fine-grained GitHub token for `taktik/flowr-desktop` with **Contents: Read and write**.
 - Secrets `castlabs-evs-username` and `castlabs-evs-password`: the castlabs login for Widevine signing.
 - A bucket, with a lifecycle rule that deletes objects after 1 day (a build cut short leaves its folder), and a service account for the VM.
 - Access: the VM's account gets `roles/secretmanager.secretAccessor` on the `ci-repo-*` and `castlabs-evs-*` secrets and `roles/storage.objectAdmin` on the bucket. The Cloud Build account gets `roles/secretmanager.secretAccessor` on `flowr-desktop-github-token`, `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's account, and `roles/storage.objectAdmin` on the bucket. Their names go in `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`, on the flowr-desktop entry in build-manager-config.

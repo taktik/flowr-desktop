@@ -28,9 +28,9 @@ if [ -z "$missing_files" ]; then
     exit 0
 fi
 
-# fetch-checkout wrote the build's start time. Keep 5 min of the 1 h timeout (cloudbuild.yaml) for the download,
-# the upload and the cleanup, and don't start a VM that can't finish in what's left.
-deadline=$(( $(cat build-start) + 3600 - 5 * 60 ))
+# fetch-checkout wrote the build's start time. Keep 15 min of the 1 h timeout (cloudbuild.yaml) for the download,
+# the uploads and the cleanup, and don't start a VM that can't finish in what's left.
+deadline=$(( $(cat build-start) + 3600 - 15 * 60 ))
 minutes_left=$(( (deadline - $(date +%s)) / 60 ))
 if [ "$minutes_left" -lt 25 ]; then
     echo "Only $minutes_left min left of the build's 1 h: not enough for the Windows build (about 25 min)" >&2
@@ -52,7 +52,7 @@ gcloud compute instances create "$vm" \
     --image-project "$PROJECT_ID" --image-family flowr-desktop-windows-builder \
     --boot-disk-size 50GB --boot-disk-type pd-balanced \
     --service-account "$WIN_VM_SERVICE_ACCOUNT" --scopes cloud-platform \
-    --max-run-duration 1h --instance-termination-action DELETE \
+    --max-run-duration "$((minutes_left + 5))m" --instance-termination-action DELETE \
     --metadata-from-file windows-startup-script-ps1=ci/windows-build.ps1 \
     --metadata "flowr-build-prefix=$folder,flowr-secrets-project=$PROJECT_ID"
 
@@ -65,7 +65,9 @@ result=''
 while [ "$(date +%s)" -lt "$deadline" ]; do
     sleep 60
     if result=$(gcloud storage cat "$folder/result" 2>/dev/null); then break; fi
-    if ! gcloud compute instances describe "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" --format 'value(status)' >/dev/null 2>&1; then
+    # Any other error (an API hiccup) is retried at the next round.
+    describe_error=$(gcloud compute instances describe "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" 2>&1 >/dev/null) || true
+    if grep -c 'was not found' <<<"$describe_error" >/dev/null; then
         echo "The VM $vm is gone before it wrote a result" >&2
         exit 1
     fi
@@ -76,6 +78,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     fi
 done
 vm_log | tail -n 200
+gcloud compute instances delete "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" --quiet || true
 result=${result%$'\r'}
 if [ "$result" != 'done' ]; then
     echo "Windows build: ${result:-the VM wrote no result in time}" >&2
