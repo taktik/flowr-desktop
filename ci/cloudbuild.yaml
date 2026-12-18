@@ -19,6 +19,8 @@ steps:
                 archs=(amd64)
                 if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(arm64); fi
                 : > archs.missing
+                # A test branch with its own trigger must not publish its .deb over base's.
+                if [ "$BRANCH_NAME" != 'base' ]; then echo "Only base builds the .deb, not $BRANCH_NAME"; exit 0; fi
                 for arch in "$${archs[@]}"; do
                     url="https://apt.taktik.be/repository/apt/pool/f/flowr-desktop/flowr-desktop_$${version}_$${arch}.deb"
                     status=$(curl -s -o /dev/null -w '%{http_code}' -u "$$REPO_USERNAME:$$REPO_PASSWORD" "$$url")
