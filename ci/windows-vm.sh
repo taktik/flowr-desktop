@@ -41,9 +41,9 @@ gcloud storage cp windows-source.zip "$folder/source.zip"
 gcloud compute instances create "$vm" \
     --project "$PROJECT_ID" --zone "$WIN_ZONE" --machine-type "$WIN_MACHINE_TYPE" \
     --image-project "$PROJECT_ID" --image-family flowr-desktop-windows-builder \
-    --boot-disk-size 100GB --boot-disk-type pd-balanced \
+    --boot-disk-size 50GB --boot-disk-type pd-balanced \
     --service-account "$WIN_VM_SERVICE_ACCOUNT" --scopes cloud-platform \
-    --max-run-duration 3h --instance-termination-action DELETE \
+    --max-run-duration 1h --instance-termination-action DELETE \
     --metadata-from-file windows-startup-script-ps1=ci/windows-build.ps1 \
     --metadata "flowr-build-prefix=$folder,flowr-secrets-project=$PROJECT_ID"
 
@@ -53,7 +53,7 @@ vm_log() {
 }
 
 result=''
-for _ in $(seq 1 170); do
+for _ in $(seq 1 55); do
     sleep 60
     if result=$(gcloud storage cat "$folder/result" 2>/dev/null); then break; fi
     if ! gcloud compute instances describe "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" --format 'value(status)' >/dev/null 2>&1; then

@@ -17,8 +17,8 @@ trap cleanup EXIT
 
 gcloud compute instances create "$name" \
     --project "$project" --zone "$zone" --machine-type n2-standard-4 \
-    --image-project windows-cloud --image-family windows-2022 \
-    --boot-disk-size 100GB --boot-disk-type pd-balanced \
+    --image-project windows-cloud --image-family windows-2022-core \
+    --boot-disk-size 50GB --boot-disk-type pd-balanced \
     --max-run-duration 2h --instance-termination-action DELETE \
     --metadata-from-file "windows-startup-script-ps1=$here/setup.ps1"
 
