@@ -2,7 +2,9 @@ steps:
     -   id: 'fetch-checkout'
         name: 'gcr.io/cloud-builders/git'
         entrypoint: 'bash'
-        args: [ '-c', 'git fetch --unshallow --tags && git checkout $BRANCH_NAME' ]
+        # The exact commit that triggered the build, so its packages match the release's commit. build-start: for
+        # ci/windows-vm.sh, which keeps within the 1 h timeout.
+        args: [ '-c', 'date +%s > build-start && git fetch --unshallow --tags && git checkout $COMMIT_SHA' ]
 
     # The architectures whose .deb the GitHub release lacks, so a .deb already on Nexus is still built for GitHub.
     # Without an answer from GitHub (no token yet), the .deb build follows Nexus alone.

@@ -28,6 +28,15 @@ if [ -z "$missing_files" ]; then
     exit 0
 fi
 
+# fetch-checkout wrote the build's start time. Keep 5 min of the 1 h timeout (cloudbuild.yaml) for the download,
+# the upload and the cleanup, and don't start a VM that can't finish in what's left.
+deadline=$(( $(cat build-start) + 3600 - 5 * 60 ))
+minutes_left=$(( (deadline - $(date +%s)) / 60 ))
+if [ "$minutes_left" -lt 25 ]; then
+    echo "Only $minutes_left min left of the build's 1 h: not enough for the Windows build (about 25 min)" >&2
+    exit 1
+fi
+
 vm="flowr-desktop-win-${BUILD_ID:0:8}"
 folder="gs://$WIN_BUCKET/$BUILD_ID"
 cleanup() {
@@ -53,8 +62,7 @@ vm_log() {
 }
 
 result=''
-# 40 min: the Linux steps take part of the build's 1 h first.
-for _ in $(seq 1 40); do
+while [ "$(date +%s)" -lt "$deadline" ]; do
     sleep 60
     if result=$(gcloud storage cat "$folder/result" 2>/dev/null); then break; fi
     if ! gcloud compute instances describe "$vm" --project "$PROJECT_ID" --zone "$WIN_ZONE" --format 'value(status)' >/dev/null 2>&1; then
@@ -70,7 +78,7 @@ done
 vm_log | tail -n 200
 result=${result%$'\r'}
 if [ "$result" != 'done' ]; then
-    echo "Windows build: ${result:-the VM wrote no result}" >&2
+    echo "Windows build: ${result:-the VM wrote no result in time}" >&2
     exit 1
 fi
 

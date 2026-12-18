@@ -45,8 +45,9 @@ try {
     Set-ExecutionPolicy Bypass -Scope Process -Force
     # The flowr-desktop-windows-builder image (ci/windows-image) holds the VS Build Tools, Python and git.
     Update-Path
-    # electron-builder.widevine.js signs through $PYTHON3.
+    # electron-builder.widevine.js signs through $PYTHON3, unquoted in a shell command: a space in the path breaks it.
     $env:PYTHON3 = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+    if ($env:PYTHON3 -match ' ') { throw "Python's path has a space ($env:PYTHON3): remake the image (ci/windows-image)" }
 
     # .nvmrc may name only a minor version (v22.23): nodejs.org's index lists the newest patch first.
     $nvmrc = (Get-Content .nvmrc -Raw).Trim()
@@ -55,7 +56,7 @@ try {
         Where-Object { $_.version -eq $nvmrc -or $_.version -like "$nvmrc.*" } |
         Select-Object -First 1
     if (-not $node) { throw "nodejs.org has no release matching .nvmrc ($nvmrc)" }
-    Invoke-WebRequest "https://nodejs.org/dist/$($node.version)/node-$($node.version)-win-x64.zip" -OutFile "$work\node.zip"
+    Invoke-WebRequest "https://nodejs.org/dist/$($node.version)/node-$($node.version)-win-x64.zip" -OutFile "$work\node.zip" -UseBasicParsing
     Expand-Archive "$work\node.zip" -DestinationPath $work
     $env:Path = "$work\node-$($node.version)-win-x64;$env:Path"
 
