@@ -172,13 +172,9 @@ taktik.ci runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base
 - **Test branch:** a branch other than `base` with its own trigger builds only Windows, into a draft release `test-<branch>-<commit>` for each commit. Delete those drafts by hand when done.
 
 ### One-time setup (GCP project `taktik-dev`)
-- Secret `flowr-desktop-github-token`: a fine-grained GitHub token for `taktik/flowr-desktop` with **Contents: Read and write**.
-- Secrets `castlabs-evs-username` and `castlabs-evs-password`: the castlabs login for Widevine signing.
-- A bucket, with a lifecycle rule that deletes objects after 1 day (a build cut short leaves its folder), and a service account for the VM.
-- Access: the VM's account gets `roles/secretmanager.secretAccessor` on the `ci-repo-*` and `castlabs-evs-*` secrets and `roles/storage.objectAdmin` on the bucket. The Cloud Build account gets `roles/secretmanager.secretAccessor` on `flowr-desktop-github-token`, `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser` on the VM's account, and `roles/storage.objectAdmin` on the bucket. Their names go in `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`, on the flowr-desktop entry in build-manager-config.
-- The VM image: run [ci/windows-image/create.sh](ci/windows-image/create.sh) (about 30 min). It installs VS Build Tools, Python and git ([setup.ps1](ci/windows-image/setup.ps1)). Run it again only when those tools need an update; Node comes from `.nvmrc` at build time.
-
-The VM has a public IP for its downloads: check that the `default` network doesn't open RDP (port 3389) to everyone.
+1. Create a fine-grained GitHub token for `taktik/flowr-desktop` with **Contents: Read and write**, and get the castlabs EVS login.
+2. Run [ci/setup-gcp.sh](ci/setup-gcp.sh) with an account that can manage IAM, buckets and secrets. It asks for those three values and creates the secrets, a bucket (files deleted after 1 day) and the VM's service account, with their access rights. It prints the two values to set on the flowr-desktop entry in build-manager-config: `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`.
+3. Make the VM image with [ci/windows-image/create.sh](ci/windows-image/create.sh) (about 30 min). It installs VS Build Tools, Python and git ([setup.ps1](ci/windows-image/setup.ps1)). Run it again only when those tools need an update; Node comes from `.nvmrc` at build time.
 
 Until this exists, the build ends red after the `.deb` is on Nexus.
 
