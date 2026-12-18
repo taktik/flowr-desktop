@@ -1,0 +1,13 @@
+diff --git a/node_modules/@taktik/fluent-ffmpeg/lib/capabilities.js b/node_modules/@taktik/fluent-ffmpeg/lib/capabilities.js
+index 3722ff1..1c89c02 100644
+--- a/node_modules/@taktik/fluent-ffmpeg/lib/capabilities.js
++++ b/node_modules/@taktik/fluent-ffmpeg/lib/capabilities.js
+@@ -15,7 +15,7 @@ var ffCodecRegexp = /^\s*([D\.])([E\.])([VAS])([I\.])([L\.])([S\.]) ([^ ]+) +(.*
+ var ffEncodersRegexp = /\(encoders:([^\)]+)\)/;
+ var ffDecodersRegexp = /\(decoders:([^\)]+)\)/;
+ var encodersRegexp = /^\s*([VAS\.])([F\.])([S\.])([X\.])([B\.])([D\.]) ([^ ]+) +(.*)$/;
+-var formatRegexp = /^\s*([D ])([E ]) ([^ ]+) +(.*)$/;
++var formatRegexp = /^\s*([D ])([E ])\s+([^ ]+)\s+(.*)$/;
+ var lineBreakRegexp = /\r\n|\r|\n/;
+ var filterRegexp = /^(?: [T\.][S\.][C\.] )?([^ ]+) +(AA?|VV?|\|)->(AA?|VV?|\|) +(.*)$/;
+ 

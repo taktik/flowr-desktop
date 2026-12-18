@@ -20,6 +20,7 @@
     "url": "git+https://github.com/taktik/flowr-desktop.git"
   },
   "scripts": {
+    "postinstall": "patch-package",
     "install-app-deps": "electron-builder install-app-deps",
     "install-widevine": "node ./script/install-widevine.mjs",
     "copy-header": "node ./script/copy-headers.mjs",
@@ -66,6 +67,7 @@
     "husky": "8.0.1",
     "lint-staged": "12.4.1",
     "ozone-type": "6.0.0",
+    "patch-package": "8.0.1",
     "prettier": "1.17.0",
     "serve": "14.2.8",
     "style-loader": "3.3.1",
