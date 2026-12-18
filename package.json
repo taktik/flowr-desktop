@@ -1,6 +1,6 @@
 {
   "name": "flowr-desktop",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "author": {
     "email": "info@taktik.com",
     "name": "Taktik"
@@ -85,7 +85,7 @@
     "@seald-io/nedb": "4.1.2",
     "@taktik/buffers": "1.0.4",
     "@taktik/flowr-common-js": "1.0.5",
-    "@taktik/fluent-ffmpeg": "2.1.5",
+    "@taktik/fluent-ffmpeg": "2.1.6",
     "@taktik/mux.js": "5.10.6",
     "@taktik/ts-decryptor": "1.0.10",
     "@taktik/udp-streamer": "1.0.9",
