@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # One-time GCP setup of the Windows and GitHub CI steps (README § Packages on CI): the bucket, the VM's service
 # account, the secrets and the access rights. Run it logged in to gcloud with an account allowed to manage IAM,
-# buckets and secrets in the project. Re-running it keeps what exists. It asks for each missing secret's value.
-#   ci/setup-gcp.sh [project]
+# buckets and secrets in the project. Re-running it keeps what exists.
+#   ci/setup-gcp.sh [project] [user:<email>]
+# Without a user, it asks for each missing secret's value. With one, it creates the secrets empty and lets that
+# person add the values (gcloud secrets versions add <secret> --data-file=-), so no token passes between people.
 set -euo pipefail
 
 project=${1:-taktik-dev}
+value_adder=${2:-}
 region='europe-west1'
 bucket="gs://$project-flowr-desktop-windows-ci"
 vm_account_name='flowr-desktop-windows-vm'
@@ -29,8 +32,16 @@ fi
 create_secret() {
     if gcloud secrets describe "$1" --project "$project" >/dev/null 2>&1; then
         echo "Secret $1 exists: kept"
+    elif [ -n "$value_adder" ]; then
+        gcloud secrets create "$1" --project "$project" --replication-policy automatic
+    fi
+    if [ -n "$value_adder" ]; then
+        gcloud secrets add-iam-policy-binding "$1" --project "$project" --member "$value_adder" \
+            --role roles/secretmanager.secretVersionAdder --condition None >/dev/null
+        echo "$value_adder can add the value of $1"
         return
     fi
+    gcloud secrets describe "$1" --project "$project" >/dev/null 2>&1 && return
     local value
     read -rsp "$2: " value
     echo
