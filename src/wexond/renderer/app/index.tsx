@@ -10,6 +10,12 @@ import { openKeyboardOnTextFieldTaps } from '../../../keyboard/textEntry'
 
 ipcRenderer.setMaxListeners(0)
 openKeyboardOnTextFieldTaps()
+// When a tap takes focus from the page, the window refocuses the field last used here: the tap, not that field, decides.
+window.addEventListener('focus', () => {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+})
 
 const styleElement = document.createElement('style')
 

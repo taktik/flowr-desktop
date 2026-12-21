@@ -18,7 +18,7 @@ export function isTextEntry(target: EventTarget | null): boolean {
 }
 
 /** The focused element, looked up inside web components, whose host is what `document.activeElement` gives. */
-export function focusedElement(): Element | null {
+function focusedElement(): Element | null {
   let element = document.activeElement
   while (element?.shadowRoot?.activeElement) {
     element = element.shadowRoot.activeElement

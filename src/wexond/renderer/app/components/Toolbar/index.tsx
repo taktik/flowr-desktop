@@ -11,15 +11,8 @@ import { ipcRenderer } from 'electron'
 import { Find } from '../Find'
 import { backToFlowr } from '~/renderer/app/utils'
 import { VirtualKeyboardEvent } from '../../../../../keyboard/events'
-import { focusedElement, isTextEntry, KEYBOARD_BUTTON_CLASS } from '../../../../../keyboard/textEntry'
+import { isTextEntry, KEYBOARD_BUTTON_CLASS } from '../../../../../keyboard/textEntry'
 import { Toolbar } from '../../models/toolbar'
-
-// When a tap takes focus from the page, the window refocuses the field last used here: the tap, not that field, decides.
-window.addEventListener('focus', () => {
-  if (document.activeElement instanceof HTMLElement) {
-    document.activeElement.blur()
-  }
-})
 
 // Keeps a focused toolbar field focused when the keyboard button is tapped.
 const keepFieldFocus = (e?: React.SyntheticEvent<HTMLDivElement>) => e?.preventDefault()
@@ -41,7 +34,7 @@ export default observer((data: Toolbar) => {
   }
 
   const onKeyboardPress = () => {
-    const focusPage = !isTextEntry(focusedElement())
+    const focusPage = !isTextEntry(document.activeElement)
     ipcRenderer.send(VirtualKeyboardEvent.TOGGLE, focusPage)
   }
 
