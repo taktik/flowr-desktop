@@ -24,14 +24,14 @@ const nodeRequire: {[key: string]: any} = {
 
 const hiddenMenuCode = 'configtaktik'
 
-// FlowR keeps the screen lock in this localStorage entry: a power cut must not unlock the screen.
-const PERSISTED_KEYS = new Set(['flowr_locker'])
+// flowr-frontend's LOCKER_KEY: the localStorage entry holding the screen lock, which a power cut must not undo.
+const LOCKER_KEY = 'flowr_locker'
 
 // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its Storage below
 const storageSetItem = Storage.prototype.setItem
 Storage.prototype.setItem = function (this: Storage, key: string, value: string): void {
   storageSetItem.call(this, key, value)
-  if (PERSISTED_KEYS.has(String(key)) && this === window.localStorage) {
+  if (key === LOCKER_KEY && this === window.localStorage) {
     ipcRenderer.send('persistLocalStorage')
   }
 }
