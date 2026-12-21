@@ -2,6 +2,7 @@
 import { IpcRenderer } from 'electron'
 import { debounce } from 'lodash'
 import { VirtualKeyboardEvent } from '../../keyboard/events'
+import { isTextEntry } from '../../keyboard/textEntry'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -54,30 +55,19 @@ function actionKeyboard(keyboardEvent: VirtualKeyboardEvent) {
 
 const actionKeyboardDebounced = debounce(actionKeyboard, 50)
 
-function shouldActionKeyboard(event: Event) {
-  const element = event.target as HTMLElement
-  if (element.tagName === 'INPUT') {
-    const inputElement = element as HTMLInputElement
-    if (inputElement.type === 'text' || inputElement.type === 'password' || inputElement.type === 'number') {
-      return true
-    }
-  }
-  return false
-}
-
 function openKeyboard(event: Event): void {
-  if (shouldActionKeyboard(event)) {
+  if (isTextEntry(event.target)) {
     actionKeyboardDebounced(VirtualKeyboardEvent.OPEN)
   }
 }
 function closeKeyboard(event: Event): void {
-  if (shouldActionKeyboard(event)) {
+  if (isTextEntry(event.target)) {
     actionKeyboardDebounced(VirtualKeyboardEvent.CLOSE)
   }
 }
 
 function onClick(event: Event) {
-  const action = shouldActionKeyboard(event)
+  const action = isTextEntry(event.target)
     ? VirtualKeyboardEvent.OPEN
     : VirtualKeyboardEvent.CLOSE
   actionKeyboardDebounced(action)

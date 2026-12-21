@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { setupInactivityListeners } from '../../inactivity/setupListeners'
+import { VirtualKeyboardEvent } from '../../keyboard/events'
+import { isTextEntry } from '../../keyboard/textEntry'
 import { defineChromeObject } from './chrome-object'
 
 export type ExecuteScriptProps = {
@@ -26,6 +28,11 @@ const goForward = () => {
     scope: 'webContents.goForward',
   })
 }
+
+// On a tap, not on focus: the toolbar's keyboard button hands focus back to the page, which must not reopen it.
+window.addEventListener('click', () => {
+  ipcRenderer.send(isTextEntry(document.activeElement) ? VirtualKeyboardEvent.OPEN : VirtualKeyboardEvent.CLOSE)
+}, true)
 
 window.addEventListener('mouseup', e => {
   if (e.button === 3) {
