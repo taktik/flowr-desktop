@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { IpcRenderer } from 'electron'
+import { IpcRenderer, ipcRenderer } from 'electron'
 import { debounce } from 'lodash'
 import { VirtualKeyboardEvent } from '../../keyboard/events'
 import { isTextEntry } from '../../keyboard/textEntry'
@@ -23,9 +23,19 @@ const nodeRequire: {[key: string]: any} = {
   path: require('path'),
 }
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const ipcRenderer = require('electron').ipcRenderer
 const hiddenMenuCode = 'configtaktik'
+
+// flowr-frontend's LOCKER_KEY: the localStorage entry holding the screen lock, which a power cut must not undo.
+const LOCKER_KEY = 'flowr_locker'
+
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called with its Storage below
+const storageSetItem = Storage.prototype.setItem
+Storage.prototype.setItem = function (this: Storage, key: string, value: string): void {
+  storageSetItem.call(this, key, value)
+  if (key === LOCKER_KEY && this === window.localStorage) {
+    ipcRenderer.send('persistLocalStorage')
+  }
+}
 
 let codeClearingTimeout: number
 let hiddenMenuCodeIndex = 0
