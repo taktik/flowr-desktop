@@ -21,6 +21,7 @@ import { DEFAULT_PLAYER_STORE } from "./src/players/playerStore";
 import { openConfigWindow } from '../config/configWindow'
 import { getLogger } from './src/logging/loggers'
 import { FLOWR_PARTITION } from '../common/partitions'
+import { persistLocalStorage } from './src/persistLocalStorage'
 
 const FlowrDataDir = resolve(homedir(), '.flowr')
 const log = getLogger('Frontend index')
@@ -199,6 +200,7 @@ export function createFlowrWindow(flowrStore: Store<IFlowrStore>, isDebugMode: (
     },
     reload,
     openConfigMode: loadConfigPage,
+    persistLocalStorage: () => persistLocalStorage(mainWindow.webContents.session),
   }
   const _ipcHandles = {
     getMacAddress: () => getActiveMacAddress(),
