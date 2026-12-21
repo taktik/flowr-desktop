@@ -42,6 +42,7 @@ class Keyboard {
     try {
       const handler = url.startsWith('https') ? httpsRequest : httpRequest
       const request = handler(url, { method })
+      request.on('error', error => log.warn('The external keyboard endpoint failed', url, error))
       request.end()
     } catch (error) {
       log.warn('An error occurred when calling external keyboard endpoint', url, error)

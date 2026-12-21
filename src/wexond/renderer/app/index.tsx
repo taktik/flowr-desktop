@@ -6,8 +6,21 @@ import App from './components/App'
 import { fonts } from '../constants'
 import store from './store'
 import { ipcRenderer } from 'electron'
+import { listenForTextFieldTaps } from '../../../keyboard/textEntry'
 
 ipcRenderer.setMaxListeners(0)
+listenForTextFieldTaps()
+// When a tap takes focus from the page, the window refocuses the field last used here: the tap, not that field, decides.
+let isRefocused = false
+window.addEventListener('focus', () => { isRefocused = true })
+// A field focused by code since then and typed into is the one in use.
+window.addEventListener('keydown', () => { isRefocused = false }, true)
+window.addEventListener('pointerdown', () => {
+  if (isRefocused && document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+  isRefocused = false
+}, true)
 
 const styleElement = document.createElement('style')
 

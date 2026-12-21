@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { setupInactivityListeners } from '../../inactivity/setupListeners'
+import { listenForTextFieldTaps } from '../../keyboard/textEntry'
 import { defineChromeObject } from './chrome-object'
 
 export type ExecuteScriptProps = {
@@ -26,6 +27,8 @@ const goForward = () => {
     scope: 'webContents.goForward',
   })
 }
+
+listenForTextFieldTaps()
 
 window.addEventListener('mouseup', e => {
   if (e.button === 3) {

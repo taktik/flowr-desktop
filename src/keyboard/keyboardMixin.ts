@@ -8,32 +8,29 @@ export function KeyboardMixin<T extends new (...args: any[]) => BrowserWindow>(b
     constructor(...args: any[]) {
       super(...args)
 
+      const canHandle = (e: IpcMainEvent): boolean =>
+        (e.sender === this.webContents || e.sender === this.getBrowserView()?.webContents) &&
+        keyboard.isEnabled &&
+        this.isFocused()
+
       const ipcEvents = {
         [VirtualKeyboardEvent.OPEN]: (e: IpcMainEvent) => {
-          if (
-            e.sender === this.webContents &&
-            keyboard.isEnabled &&
-            this.isFocused()
-          ) {
+          if (canHandle(e)) {
             keyboard.open(this)
           }
         },
         [VirtualKeyboardEvent.CLOSE]: (e: IpcMainEvent) => {
-          if (
-            e.sender === this.webContents &&
-            keyboard.isEnabled &&
-            this.isFocused()
-          ) {
+          if (canHandle(e)) {
             keyboard.close()
           }
         },
-        [VirtualKeyboardEvent.TOGGLE]: (e: IpcMainEvent) => {
-          if (
-            e.sender === this.webContents &&
-            keyboard.isEnabled &&
-            this.isFocused()
-          ) {
+        [VirtualKeyboardEvent.TOGGLE]: (e: IpcMainEvent, shouldFocusPage?: boolean) => {
+          if (canHandle(e)) {
             keyboard.toggle(this)
+            if (shouldFocusPage) {
+              // Tapping the toolbar's keyboard button took focus from the page, where the keys must go.
+              this.getBrowserView()?.webContents.focus()
+            }
           }
         },
       }
