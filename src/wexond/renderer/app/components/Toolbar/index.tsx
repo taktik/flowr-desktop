@@ -10,14 +10,16 @@ import { icons, TOOLBAR_ICON_HEIGHT } from '../../constants'
 import { ipcRenderer } from 'electron'
 import { Find } from '../Find'
 import { backToFlowr } from '~/renderer/app/utils'
-import { ToggleKeyboardOptions, VirtualKeyboardEvent } from '../../../../../keyboard/events'
+import { VirtualKeyboardEvent } from '../../../../../keyboard/events'
 import { focusedElement, isTextEntry, KEYBOARD_BUTTON_CLASS } from '../../../../../keyboard/textEntry'
 import { Toolbar } from '../../models/toolbar'
 
-// Whether the tap being handled took focus from the page; the toolbar's own focused field is then a stale one.
-let isFocusFromPage = false
-window.addEventListener('focus', () => { isFocusFromPage = true })
-window.addEventListener('click', () => setTimeout(() => { isFocusFromPage = false }))
+// When a tap takes focus from the page, the window refocuses the field last used here: the tap, not that field, decides.
+window.addEventListener('focus', () => {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+})
 
 // Keeps a focused toolbar field focused when the keyboard button is tapped.
 const keepFieldFocus = (e?: React.SyntheticEvent<HTMLDivElement>) => e?.preventDefault()
@@ -39,8 +41,8 @@ export default observer((data: Toolbar) => {
   }
 
   const onKeyboardPress = () => {
-    const options: ToggleKeyboardOptions = { focusPage: isFocusFromPage || !isTextEntry(focusedElement()) }
-    ipcRenderer.send(VirtualKeyboardEvent.TOGGLE, options)
+    const focusPage = !isTextEntry(focusedElement())
+    ipcRenderer.send(VirtualKeyboardEvent.TOGGLE, focusPage)
   }
 
   return (

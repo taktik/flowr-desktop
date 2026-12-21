@@ -9,7 +9,7 @@ import { ipcRenderer } from 'electron'
 import { openKeyboardOnTextFieldTaps } from '../../../keyboard/textEntry'
 
 ipcRenderer.setMaxListeners(0)
-openKeyboardOnTextFieldTaps(event => ipcRenderer.send(event))
+openKeyboardOnTextFieldTaps()
 
 const styleElement = document.createElement('style')
 

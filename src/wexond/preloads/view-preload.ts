@@ -28,7 +28,7 @@ const goForward = () => {
   })
 }
 
-openKeyboardOnTextFieldTaps(event => ipcRenderer.send(event))
+openKeyboardOnTextFieldTaps()
 
 window.addEventListener('mouseup', e => {
   if (e.button === 3) {

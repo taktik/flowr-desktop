@@ -11,7 +11,7 @@ const log = getLogger('Keyboard controller')
 class Keyboard {
   private _flowrStore?: Store<IFlowrStore>
   private parentCloseCallback?: { parent: BrowserWindow, callback: () => void }
-  // Undefined until this app opens or closes the keyboard: it may still be open from before.
+  // Undefined while unknown: before this app first opens or closes the keyboard, and after a toggle.
   private isOpen?: boolean
   keyboardWindow?: KeyboardWindow
 
@@ -121,11 +121,10 @@ class Keyboard {
 
     if (mode === VirtualKeyboardMode.EXTERNAL && urls) {
       this.callExternal(urls.toggle, method)
-      this.isOpen = this.isOpen === undefined ? undefined : !this.isOpen
     } else {
       this.toggleInternal(parent)
-      this.isOpen = this.keyboardWindow?.isVisible()
     }
+    this.isOpen = undefined
   }
 
   setParentWindow(parent: BrowserWindow | null) {
