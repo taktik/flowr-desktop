@@ -34,8 +34,8 @@ export default observer((data: Toolbar) => {
   }
 
   const onKeyboardPress = () => {
-    const focusPage = !isTextEntry(document.activeElement)
-    ipcRenderer.send(VirtualKeyboardEvent.TOGGLE, focusPage)
+    const shouldFocusPage = !isTextEntry(document.activeElement)
+    ipcRenderer.send(VirtualKeyboardEvent.TOGGLE, shouldFocusPage)
   }
 
   return (

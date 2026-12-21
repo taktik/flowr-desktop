@@ -30,7 +30,7 @@ function focusedElement(): Element | null {
  * Open the keyboard when a tap leaves a text field focused, close it when a tap leaves anything else focused.
  * On a tap, not on focus: the keyboard button hands focus back to the field, which must not reopen the keyboard.
  */
-export function openKeyboardOnTextFieldTaps(): void {
+export function listenForTextFieldTaps(): void {
   window.addEventListener('click', event => {
     if (event.target instanceof Element && event.target.closest(`.${KEYBOARD_BUTTON_CLASS}`)) return
     // Once the page's click handlers and labels have moved focus where the tap leads.

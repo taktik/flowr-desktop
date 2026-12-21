@@ -24,10 +24,10 @@ export function KeyboardMixin<T extends new (...args: any[]) => BrowserWindow>(b
             keyboard.close()
           }
         },
-        [VirtualKeyboardEvent.TOGGLE]: (e: IpcMainEvent, focusPage?: boolean) => {
+        [VirtualKeyboardEvent.TOGGLE]: (e: IpcMainEvent, shouldFocusPage?: boolean) => {
           if (canHandle(e)) {
             keyboard.toggle(this)
-            if (focusPage) {
+            if (shouldFocusPage) {
               // Tapping the toolbar's keyboard button took focus from the page, where the keys must go.
               this.getBrowserView()?.webContents.focus()
             }

@@ -6,10 +6,10 @@ import App from './components/App'
 import { fonts } from '../constants'
 import store from './store'
 import { ipcRenderer } from 'electron'
-import { openKeyboardOnTextFieldTaps } from '../../../keyboard/textEntry'
+import { listenForTextFieldTaps } from '../../../keyboard/textEntry'
 
 ipcRenderer.setMaxListeners(0)
-openKeyboardOnTextFieldTaps()
+listenForTextFieldTaps()
 // When a tap takes focus from the page, the window refocuses the field last used here: the tap, not that field, decides.
 window.addEventListener('focus', () => {
   if (document.activeElement instanceof HTMLElement) {
