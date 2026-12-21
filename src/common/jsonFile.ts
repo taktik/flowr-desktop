@@ -43,7 +43,7 @@ function retryTransientErrorsSync<R>(operation: () => R): R {
 }
 
 // Makes the rename itself durable on Linux and macOS; Windows cannot open a directory for fsync.
-function fsyncDirectorySync(directory: string): void {
+export function fsyncDirectorySync(directory: string): void {
   if (process.platform === 'win32') {
     return
   }
