@@ -11,6 +11,8 @@ const log = getLogger('Keyboard controller')
 class Keyboard {
   private _flowrStore?: Store<IFlowrStore>
   private parentCloseCallback?: { parent: BrowserWindow, callback: () => void }
+  // Undefined until this app opens or closes the keyboard: it may still be open from before.
+  private isOpen?: boolean
   keyboardWindow?: KeyboardWindow
 
   set flowrStore(flowrStore: Store<IFlowrStore>) {
@@ -42,6 +44,7 @@ class Keyboard {
     try {
       const handler = url.startsWith('https') ? httpsRequest : httpRequest
       const request = handler(url, { method })
+      request.on('error', error => log.warn('The external keyboard endpoint failed', url, error))
       request.end()
     } catch (error) {
       log.warn('An error occurred when calling external keyboard endpoint', url, error)
@@ -75,6 +78,7 @@ class Keyboard {
     } else {
       this.openInternal(parent)
     }
+    this.isOpen = true
   }
 
   closeInternal() {
@@ -82,6 +86,10 @@ class Keyboard {
   }
 
   close() {
+    // Every tap outside a text field asks to close: only the first one needs to reach the keyboard.
+    if (this.isOpen === false) {
+      return
+    }
     const { method, mode, urls } = this.config ?? {}
 
     if (mode === VirtualKeyboardMode.EXTERNAL && urls) {
@@ -89,6 +97,7 @@ class Keyboard {
     } else {
       this.closeInternal()
     }
+    this.isOpen = false
   }
 
   toggleInternal(parent: BrowserWindow) {
@@ -112,8 +121,10 @@ class Keyboard {
 
     if (mode === VirtualKeyboardMode.EXTERNAL && urls) {
       this.callExternal(urls.toggle, method)
+      this.isOpen = this.isOpen === undefined ? undefined : !this.isOpen
     } else {
       this.toggleInternal(parent)
+      this.isOpen = this.keyboardWindow?.isVisible()
     }
   }
 

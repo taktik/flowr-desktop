@@ -6,8 +6,10 @@ import App from './components/App'
 import { fonts } from '../constants'
 import store from './store'
 import { ipcRenderer } from 'electron'
+import { openKeyboardOnTextFieldTaps } from '../../../keyboard/textEntry'
 
 ipcRenderer.setMaxListeners(0)
+openKeyboardOnTextFieldTaps(event => ipcRenderer.send(event))
 
 const styleElement = document.createElement('style')
 

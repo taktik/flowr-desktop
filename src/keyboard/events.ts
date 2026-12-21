@@ -4,6 +4,9 @@ export enum VirtualKeyboardEvent {
     TOGGLE = 'toggle-keyboard',
 }
 
+/** Sent with TOGGLE by the browser's toolbar: whether the keys should go to the page once the keyboard is toggled. */
+export type ToggleKeyboardOptions = { focusPage: boolean }
+
 export const KeyEvents: { [key: string]: string } = {
   BACK_SPACE: 'Backspace',
   TAB: String.fromCharCode(9),
