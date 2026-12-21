@@ -11,8 +11,6 @@ const log = getLogger('Keyboard controller')
 class Keyboard {
   private _flowrStore?: Store<IFlowrStore>
   private parentCloseCallback?: { parent: BrowserWindow, callback: () => void }
-  // Undefined while unknown: before this app first opens or closes the keyboard, and after a toggle.
-  private isOpen?: boolean
   keyboardWindow?: KeyboardWindow
 
   set flowrStore(flowrStore: Store<IFlowrStore>) {
@@ -78,7 +76,6 @@ class Keyboard {
     } else {
       this.openInternal(parent)
     }
-    this.isOpen = true
   }
 
   closeInternal() {
@@ -86,10 +83,6 @@ class Keyboard {
   }
 
   close() {
-    // Every tap outside a text field asks to close: only the first one needs to reach the keyboard.
-    if (this.isOpen === false) {
-      return
-    }
     const { method, mode, urls } = this.config ?? {}
 
     if (mode === VirtualKeyboardMode.EXTERNAL && urls) {
@@ -97,7 +90,6 @@ class Keyboard {
     } else {
       this.closeInternal()
     }
-    this.isOpen = false
   }
 
   toggleInternal(parent: BrowserWindow) {
@@ -124,7 +116,6 @@ class Keyboard {
     } else {
       this.toggleInternal(parent)
     }
-    this.isOpen = undefined
   }
 
   setParentWindow(parent: BrowserWindow | null) {
