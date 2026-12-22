@@ -163,12 +163,21 @@ $ ./script/build help # build for a given platform
 $ ./script/maven help # publish to taktik's maven repository
 ```
 
-## Linux packages on CI
-taktik.ci (Cloud Build, set up in build-manager-config) runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. It builds the standard and Widevine x64 `.deb` and publishes the Widevine one to the APT repository on Nexus (`apt.taktik.be`). Set the `_BUILD_ARM64` substitution to `'true'` to build and publish arm64 too.
+## Packages on CI
+taktik.ci runs [ci/cloudbuild.yaml](ci/cloudbuild.yaml) on every commit on `base`. To release: bump `version` in `package.json` and merge into `base`.
 
-The version is the one in `package.json`. Nexus refuses to replace a version it already has, so the build first asks Nexus, and builds nothing when it already has that version. To release a Linux version: bump `version` in `package.json` and merge into `base`.
+- **GitHub release:** every package CI builds goes to the release `v<version>`, created as a draft if needed ([ci/github-release.sh](ci/github-release.sh)). CI never adds files to a published release. Add the macOS packages by hand (see above), then publish it.
+- **Linux:** the standard and Widevine x64 `.deb` go to the GitHub release; the Widevine one also goes to Nexus apt (`apt.taktik.be`). Built only when Nexus or the GitHub release lacks that version. `_BUILD_ARM64: 'true'` adds arm64.
+- **Windows:** the native add-ons only compile on Windows, so [ci/windows-vm.sh](ci/windows-vm.sh) starts a temporary Windows Server Core VM that runs [ci/windows-build.ps1](ci/windows-build.ps1), uploads the `.exe` and `.zip` to the release, then deletes the VM. Runs only when the release is missing a Windows file, after the Linux packages.
+- **Test branch:** a branch other than `base` with its own trigger builds only Windows, into a draft release `test-<branch>-<commit>` for each commit. Delete those drafts by hand when done.
 
-Windows and macOS packages are still built by hand, as above.
+### One-time setup (GCP project `taktik-dev`)
+1. Create a fine-grained GitHub token for `taktik/flowr-desktop` with **Contents: Read and write**, and get the castlabs EVS login.
+2. Run [ci/setup-gcp.sh](ci/setup-gcp.sh) with an account that can manage IAM, buckets and secrets. It asks for those three values, or, given `user:<email>`, creates the secrets empty for that person to fill with `gcloud secrets versions add <secret> --data-file=-`. It creates a bucket (files deleted after 1 day) and the VM's service account, with their access rights. It prints the two values to set on the flowr-desktop entry in build-manager-config: `_WIN_BUCKET` and `_WIN_VM_SERVICE_ACCOUNT`.
+3. Make the VM image with [ci/windows-image/create.sh](ci/windows-image/create.sh) (about 30 min). It installs VS Build Tools, Python and git ([setup.ps1](ci/windows-image/setup.ps1)). Run it again only when those tools need an update; Node comes from `.nvmrc` at build time.
+
+Until this exists, the build ends red after the `.deb` is on Nexus.
+
 ## <a id="widevine"></a> Special notes on widevine builds
 OSX and Windows builds require VMP signing for Widevine CDM support. Please read the below section(s) first, but if you need it more info can be found [here](https://github.com/castlabs/electron-releases/wiki/EVS).
 

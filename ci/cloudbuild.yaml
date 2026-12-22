@@ -2,10 +2,35 @@ steps:
     -   id: 'fetch-checkout'
         name: 'gcr.io/cloud-builders/git'
         entrypoint: 'bash'
-        args: [ '-c', 'git fetch --unshallow --tags && git checkout $BRANCH_NAME' ]
+        # The exact commit that triggered the build, so its packages match the release's commit. build-start: for
+        # ci/windows-vm.sh, which keeps within the 1 h timeout.
+        args: [ '-c', 'date +%s > build-start && git fetch --unshallow --tags && git checkout $COMMIT_SHA' ]
+
+    # The architectures whose .deb the GitHub release lacks, so a .deb already on Nexus is still built for GitHub.
+    # Without an answer from GitHub (no token yet), the .deb build follows Nexus alone.
+    -   id: 'check-github'
+        name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+        entrypoint: 'bash'
+        env: [ 'BRANCH_NAME=$BRANCH_NAME', 'COMMIT_SHA=$COMMIT_SHA', 'PROJECT_ID=$PROJECT_ID' ]
+        args:
+            - '-c'
+            - |
+                set -uo pipefail
+                : > archs.github
+                if [ "$BRANCH_NAME" != 'base' ]; then exit 0; fi
+                version=$(grep -m1 -oE '"version": *"[^"]+"' package.json | cut -d'"' -f4)
+                archs=(amd64)
+                if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(arm64); fi
+                for arch in "$${archs[@]}"; do
+                    if ! missing=$(ci/github-release.sh missing "flowr-desktop-$${version}-linux-$${arch}.deb" "flowr-desktop-$${version}-linux-$${arch}-widevine.deb"); then
+                        echo 'No answer from the GitHub release: the .deb build follows Nexus alone' >&2
+                        exit 0
+                    fi
+                    if [ -n "$$missing" ]; then echo "$$arch" >> archs.github; fi
+                done
 
     # Nexus refuses to replace a version it already has, so only the architectures it lacks for the package.json
-    # version are built and published. With none missing, the build and publish steps do nothing.
+    # version are published there; the build also covers those the GitHub release lacks. With none, nothing is built.
     -   id: 'check-nexus'
         name: 'node:22.23-bookworm'
         entrypoint: 'bash'
@@ -18,16 +43,20 @@ steps:
                 echo "$$version" > "$$BUILDER_OUTPUT/output"
                 archs=(amd64)
                 if [ "${_BUILD_ARM64}" = 'true' ]; then archs+=(arm64); fi
+                : > archs.nexus
                 : > archs.missing
+                # A test branch with its own trigger must not publish its .deb over base's.
+                if [ "$BRANCH_NAME" != 'base' ]; then echo "Only base builds the .deb, not $BRANCH_NAME"; exit 0; fi
                 for arch in "$${archs[@]}"; do
                     url="https://apt.taktik.be/repository/apt/pool/f/flowr-desktop/flowr-desktop_$${version}_$${arch}.deb"
                     status=$(curl -s -o /dev/null -w '%{http_code}' -u "$$REPO_USERNAME:$$REPO_PASSWORD" "$$url")
                     case "$$status" in
                         200) echo "flowr-desktop $$version $$arch is already on Nexus: not built" ;;
-                        404) echo "$$arch" >> archs.missing ;;
+                        404) echo "$$arch" >> archs.nexus ;;
                         *) echo "Nexus answered HTTP $$status for $$url" >&2; exit 1 ;;
                     esac
                 done
+                sort -u archs.nexus archs.github > archs.missing
 
     # Linux packages build on any machine: the native add-ons are never loaded on Linux (README),
     # so one amd64 worker can make the arm64 .debs too.
@@ -66,14 +95,55 @@ steps:
             - '-c'
             - |
                 set -euo pipefail
-                shopt -s nullglob
-                for deb in dist/*-widevine.deb; do
+                version=$(node -p "require('./package.json').version")
+                while read -r arch; do
+                    deb="dist/flowr-desktop-$${version}-linux-$${arch}-widevine.deb"
                     curl -sSf -u "$$REPO_USERNAME:$$REPO_PASSWORD" -X POST -H 'Content-Type: multipart/form-data' --data-binary "@$$deb" https://apt.taktik.be/repository/apt/
                     echo "$$deb published"
-                done
+                done < archs.nexus
+
+    # Every .deb built, standard and Widevine, also goes to the GitHub release.
+    -   id: 'publish-github'
+        name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+        entrypoint: 'bash'
+        env: [ 'BRANCH_NAME=$BRANCH_NAME', 'COMMIT_SHA=$COMMIT_SHA', 'PROJECT_ID=$PROJECT_ID' ]
+        args:
+            - '-c'
+            - |
+                shopt -s nullglob
+                debs=(dist/*.deb)
+                if [ $${#debs[@]} -eq 0 ]; then echo 'No .deb built'; exit 0; fi
+                ci/github-release.sh upload "$${debs[@]}"
+
+    # Windows packages build on a temporary Windows VM: README § Packages on CI. They come after the Linux
+    # ones because a failed step cancels the steps still running, and a Windows failure must not cancel the .deb.
+    -   id: 'pack-windows-source'
+        name: 'gcr.io/cloud-builders/git'
+        waitFor: [ 'publish-github' ]
+        entrypoint: 'bash'
+        args: [ '-c', 'git archive --format=zip -o windows-source.zip HEAD' ]
+
+    -   id: 'build-windows'
+        name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+        waitFor: [ 'pack-windows-source' ]
+        entrypoint: 'bash'
+        env:
+            - 'BUILD_ID=$BUILD_ID'
+            - 'BRANCH_NAME=$BRANCH_NAME'
+            - 'COMMIT_SHA=$COMMIT_SHA'
+            - 'PROJECT_ID=$PROJECT_ID'
+            - 'WIN_BUCKET=${_WIN_BUCKET}'
+            - 'WIN_VM_SERVICE_ACCOUNT=${_WIN_VM_SERVICE_ACCOUNT}'
+            - 'WIN_ZONE=${_WIN_ZONE}'
+            - 'WIN_MACHINE_TYPE=${_WIN_MACHINE_TYPE}'
+        args: [ '-c', 'ci/windows-vm.sh' ]
 
 substitutions:
     _BUILD_ARM64: 'false'
+    _WIN_BUCKET: ''
+    _WIN_VM_SERVICE_ACCOUNT: ''
+    _WIN_ZONE: 'europe-west1-b'
+    _WIN_MACHINE_TYPE: 'n2-standard-4'
 
 availableSecrets:
     secretManager:
